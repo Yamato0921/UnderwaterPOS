@@ -1,0 +1,48 @@
+import {revision} from '../../revisions.js'
+import {apply,initial,summary} from '../../model.js'
+import {prepare} from '../../staff.js'
+import {checkPayment} from '../../payments.js'
+import {env} from 'cloudflare:workers'
+export const dynamic='force-dynamic'
+export async function GET(r:Request){
+ const n=Number(new URL(r.url).searchParams.get('since')||0)
+ const rows=await env.DB!.prepare('SELECT id,payload FROM events WHERE id>? ORDER BY id LIMIT 250').bind(n).all()
+ return Response.json(rows.results.map(x=>({...JSON.parse(String(x.payload)),id:x.id})),{headers:{'Cache-Control':'no-store'}})
+}
+export async function POST(r:Request){
+ if(r.headers.get('content-type')!=='application/json'||r.headers.get('x-underwater')!=='pos')return new Response(null,{status:403})
+ const {rev,event}=await r.json() as any
+ if(!Number.isSafeInteger(rev)||rev<0||!['revise','staff','open','close','order','sale','item','expense','void','material','example','shop','purchase','supplier'].includes(event.type)||JSON.stringify(event).length>50000)return new Response(null,{status:400})
+ if(event.type==='sale'&&(!Array.isArray(event.lines)||!Array.isArray(event.payments)||!checkPayment(event)))return new Response(null,{status:400})
+ const time=Date.now()
+ let entry={...event,time,id:rev+1}
+ if(['revise','staff','open','close'].includes(event.type)){
+ try{
+ const root:any=initial()
+ while(root.rev<rev){
+ const result=await env.DB!.prepare('SELECT id,payload FROM events WHERE id>? AND id<=? ORDER BY id LIMIT 500').bind(root.rev,rev).all()
+ if(!result.results.length)return new Response(null,{status:409})
+ for(const row of result.results)apply(root,{...JSON.parse(String(row.payload)),id:row.id})
+ }
+ const s=root.shops[event.shop||0]
+ if(event.shift!==s.shift)throw Error('El turno cambió. Actualiza la página.')
+ if(event.type==='revise')entry={...revision(s,event,summary(s).expected,time),shop:event.shop,id:rev+1,time}
+ if(event.type==='staff'){
+ const record=prepare(s,event,time)
+ if(record.method==='Efectivo de caja'&&record.value>summary(s).expected)throw Error('No hay suficiente efectivo en caja.')
+ entry={...record,shop:event.shop,shift:s.shift,id:rev+1,time}
+ }
+ if(event.type==='open'){
+ if(s.shift)throw Error('Ya hay un turno abierto.')
+ const ids=event.staff||[]
+ if(new Set(ids).size!==ids.length||ids.some((id:number)=>!s.team[id-1]?.active))throw Error('Revisa el personal seleccionado.')
+ }
+ if(event.type==='close'){
+ if(!s.shift||Object.keys(s.onDuty).length)throw Error('Finaliza las jornadas del personal antes del cierre.')
+ entry.report=summary(s);entry.diff=event.value-entry.report.expected
+ }
+ }catch(err){return Response.json({message:err instanceof Error?err.message:'Revisa los datos.'},{status:422})}
+ }
+ const result=await env.DB!.prepare('INSERT OR IGNORE INTO events(id,payload) SELECT ?,? WHERE COALESCE((SELECT MAX(id) FROM events),0)=?').bind(entry.id,JSON.stringify(entry),rev).run()
+ return result.meta.changes?Response.json(entry):new Response(null,{status:409})
+}

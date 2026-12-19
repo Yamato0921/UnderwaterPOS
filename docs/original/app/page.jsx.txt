@@ -1,0 +1,154 @@
+'use client'
+import Team,{StaffForm,OpenTeam,ShiftTeam} from './team'
+import {Users,UserPlus} from 'lucide-react'
+import Outgoings from './outgoings.jsx'
+import Ledger from './ledger'
+import Checkout,{Paid} from './checkout'
+import {methodText,byMethod} from './payments'
+
+import {reportView} from './reportDays'
+import {useEffect,useState,useRef,useMemo} from 'react'
+import {Waves,Store,LayoutGrid,Wallet,History,Package,Search,Plus,Trash2,ReceiptText,ArrowRight,X,Printer,Download,ShoppingBag,Pencil,Minus,ChevronDown} from 'lucide-react'
+import Editor,{Shop} from './editor'
+import {category,types,starters,price,costing,unitCost,base,needs,shortage,example} from './cost'
+import {Shirt,Box,Beer,Utensils,Settings,FlaskConical} from 'lucide-react'
+import Panel,{Outflows} from './panel'
+import Movement from './movement'
+import {day,detail,movementName} from './finance'
+import {ChartColumn,ShoppingBasket} from 'lucide-react'
+import Art from './art'
+import {cats,pays,flavors,initial,total,apply,summary} from './model'
+const money=n=>'$'+Number(n).toLocaleString('es-CO'),date=t=>new Date(t).toLocaleString('es-CO',{dateStyle:'short',timeStyle:'short',timeZone:'America/Bogota'})
+const tabs=['Venta','Mesas','Caja','Historial','Productos','Finanzas','Gastos y compras','Personal'],icons=[Store,LayoutGrid,Wallet,History,Package,ChartColumn,ShoppingBasket,Users],allPlaces=['Mostrador','Para llevar',...Array.from({length:16},(_,i)=>'Mesa '+(i+1))]
+const titles={labor:'Costo de personal',sale:'Recibo interno',expense:'Gasto',purchase:'Compra',open:'Apertura',close:'Cierre',void:'Anulación'}
+function row(a,b){return <div className="row" key={a}><span>{a}</span><b>{b}</b></div>}
+function report(r){
+ const breakdown=r.pay!=null?r:r.breakdown
+ return <>{row('Base inicial',money(r.base))}{pays.map((m,i)=>row(m,money(r.methods[i])))}{row('Ventas netas',money(r.sales))}
+ {breakdown?<><h3>Salidas del turno</h3>
+ {row('Gastos operativos',money(breakdown.expense))}
+ {row('Inversión en inventario',money(breakdown.purchase))}
+ {row('Nómina pagada',money(breakdown.pay))}
+ {row('Adelantos',money(breakdown.advance))}
+ {row('Total de salidas',money(breakdown.outflow))}
+ {row('Flujo neto',money(r.net))}
+ <h3>Costos y utilidad</h3>
+ {row('Nómina generada',money(breakdown.labor))}
+ {!!breakdown.manual&&row('Personal sin ficha',money(breakdown.manual))}
+ {row('Costo de lo vendido',breakdown.missing?'Incompleto':price(breakdown.cost))}
+ {row('Consumos al costo',money(breakdown.staffCost))}
+ {row('Descontado por consumos',money(breakdown.recovered))}
+ </>:<>{row('Gastos y pagos del cierre original',money(r.expense))}{r.purchase!=null&&row('Compras de inventario',money(r.purchase))}</>}
+ {r.purchase!=null&&<>{row('Utilidad estimada',r.missing?'Pendiente':price(r.profit))}{!!r.missing&&<small>Hay ventas o consumos sin costo registrado.</small>}{row('Salidas de efectivo de caja',money(r.cash))}</>}<hr/>{row('Efectivo esperado',money(r.expected))}</>}
+function saleCost(x){return x.type==='sale'&&x.lines.every(l=>l.cost!=null)?Math.round(x.lines.reduce((a,l)=>a+l.qty*l.cost,0)*100)/100:null}
+function download(log){
+const csv=['Movimiento;Fecha del informe;Jornada comercial;Fecha calendario;Registro;Turno;Recibo;Pedido;Medio;Valor COP;Estado;Detalle;Diferencia;Costo;Utilidad bruta',...log.map(x=>[movementName(x)||titles[x.type],x.reportDay,x.businessDay,x.calendarDay,date(x.time),x.shift||'—',x.num||x.reference,x.place,methodText(x),x.value,x.voided?'Anulada':'',detail(x),x.diff,saleCost(x),saleCost(x)!=null?x.value-saleCost(x):null].map(v=>'"'+String(v??'').replace(/"/g,'""').replace(/^[\s=+@-]/,"'$&")+'"').join(';'))].join('\r\n')
+const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv'}));a.download='Movimientos.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+export default function Page(){
+const [root,set]=useState(initial),[ready,R]=useState(false),[busy,B]=useState(false),lock=useRef(false),[tab,T]=useState(0),[place,P]=useState(allPlaces[0]),[q,Q]=useState(''),[cat,C]=useState(0),[modal,M]=useState(''),[obj,O]=useState({}),[amount,A]=useState(''),[cart,K]=useState(false),[err,E]=useState('')
+const [shop,U]=useState(0),[materials,V]=useState(false)
+const s=root.shops[shop]||root.shops[0],places=s.kind<2?allPlaces:allPlaces.filter((v,i)=>i<2||s.orders[v]?.length)
+const groups=['Todos',...new Set([...(shop?starters[s.kind]:cats.slice(1)),...s.items.map(p=>category(p,cats))])],Icon=[Utensils,Beer,Shirt,Box][s.kind]
+const [notice,noticeSet]=useState('')
+useEffect(()=>{if(!notice)return;const timer=setTimeout(()=>noticeSet(''),5500);return()=>clearTimeout(timer)},[notice])
+const [commercial,setCommercial]=useState(true)
+const view=useMemo(()=>[3,5,6,7].includes(tab)?reportView(s,commercial):s,[s,commercial,tab])
+function switchTo(i){setCommercial(true);U(i);P(allPlaces[0]);V(false);go(0);localStorage.setItem('pos-shop',String(i))}
+const lines=s.orders[place]||[],sum=total(lines),paid=s.log.filter(x=>s.paid[place]?.includes(x.id)),paidTotal=paid.reduce((a,x)=>a+x.value,0),r=summary(s),pending=allPlaces.filter(p=>s.orders[p]?.length),selected=s.items.filter(p=>(!cat||groups[cat]===category(p,cats))&&[p.name,p.variant,p.code].join(' ').toLowerCase().includes(q.toLowerCase())&&(tab===4||!p.hidden))
+async function sync(){
+try{let state=initial(),rows;do{let res=await fetch('/api/pos?since='+state.rev,{cache:'no-store'});if(!res.ok)throw Error();rows=await res.json();rows.forEach(e=>apply(state,e))}while(rows.length===250)
+set(state);const key=Number(localStorage.getItem('pos-shop'));U(state.shops[key]?key:0);R(true)}catch{E('No se pudo verificar la caja. Revisa internet y recarga antes de continuar.');R(false)}}
+useEffect(()=>{sync()},[])
+function show(m,o={}){if(m==='personal')return go(7);O(o);M(m);A('');E('')}
+function staff(kind,id=0,record){if(kind==='manage')return go(7);if(!s.team.length&&kind!=='profile'){go(7);show('staff',{kind:'profile'});return}show('staff',{kind,id,record})}
+function go(t){V(false);T(t);Q('');C(0);K(false);M('')}
+async function save(event,next=()=>M('')){
+if(lock.current||!ready)return
+lock.current=true;B(true);E('')
+try{
+const res=await fetch('/api/pos',{method:'POST',headers:{'content-type':'application/json','x-underwater':'pos'},body:JSON.stringify({rev:root.rev,event:{shop,shift:s.shift,...event}})})
+if(res.status===422){alert((await res.json()).message);return}
+if(!res.ok)throw Error()
+const e=await res.json(),state=apply(structuredClone(root),e);set(state);if(e.type==='revise')noticeSet('Registro #'+e.ref+(e.action==='cancel'?' anulado':' corregido')+' · Cambio guardado en Historial');next(e.type==='sale'?state.shops[shop].log[0]:e)
+}catch{M('');await sync();E('Se actualizaron los datos o falló la conexión. Revisa el pedido y el historial antes de repetir la operación.')}
+finally{B(false);lock.current=false}}
+function order(ls){save({type:'order',place,lines:ls.filter(l=>l.qty>0)})}
+function add(p,f=''){
+if(!p.price)return show('edit',p)
+const n=Object.values(s.orders).flat().filter(l=>l.i===p.i).reduce((a,l)=>a+l.qty,0)
+if(p.stock!==null&&n>=p.stock)return alert('No hay más unidades disponibles. Revisa también los pedidos abiertos.')
+if(!shop&&p.c===1&&!f)return show('flavor',p)
+let ls=structuredClone(lines),l=ls.find(l=>l.i===p.i&&l.flavor===f&&l.price===p.price)
+if(l)l.qty++;else ls.push({i:p.i,name:[p.name,p.variant].filter(Boolean).join(" · "),price:p.price,qty:1,flavor:f})
+const missing=shortage([...Object.entries(s.orders).filter(([k])=>k!==place).flatMap(([,v])=>v),...ls],s);if(missing)return alert("Stock insuficiente para los pedidos abiertos. "+missing);order(ls)}
+function choose(p){P(p);go(0)}
+function submit(e){
+e.preventDefault();let data=Object.fromEntries(new FormData(e.currentTarget)),value=Number(amount),note=data.note?.trim()
+if(modal==='void'&&!note)return alert('Escribe el motivo de la anulación.')
+if(modal==='void')return save({type:'void',payments:obj.payments,used:obj.used,ref:obj.id,reference:obj.num,lines:obj.lines,method:obj.method,value:obj.value,note})
+save({type:modal,value,note,...(modal==='open'?{staff:new FormData(e.currentTarget).getAll('staff').map(Number),holiday:!!data.holiday}:{}),...(modal==='close'?{report:r,diff:value-r.expected}:{})})}
+const field=(label,name,def='',min=0,required=true)=><label>{label}<input type="number" name={name} defaultValue={def} required={required} min={min} max="999999999" /></label>
+const note=label=><label>{label}<input name="note" required={modal!=='pay'} maxLength={100}/></label>
+const payInput=label=><label>{label}<input type="number" min={0} max="999999999" required value={amount} onChange={e=>A(e.target.value)}/></label>
+const action=t=><button className="primary full" disabled={busy}>{t}</button>
+const receipt=modal==='receipt'
+return <div className={busy?'saving':''}>
+<header><button className="brand" onClick={()=>show('shops')}><i><Waves/></i><span>{s.name}</span><ChevronDown/></button><nav>{tabs.map((t,i)=>{let Icon=icons[i];return <button key={t} className={tab===i?'active':''} onClick={()=>go(i)}><Icon/>{i===1&&s.kind>=2?'Pedidos':t}</button>})}</nav><button className={'status '+(s.shift?'on':'')} onClick={()=>go(2)}><em/>{!ready?'Conectando':s.shift?'Caja abierta':'Caja cerrada'}</button></header>
+{err&&<div className="warn" onClick={()=>location.reload()}>{err} · Recargar</div>}
+{notice&&<div className="revisionDone" role="status">{notice}</div>}
+<main className={tab===0?'sell':''}>
+<section>
+<div className="heading"><h1>{['Punto de venta',s.kind>=2?'Pedidos':'Mesas y pedidos','Control de caja','Historial','Productos','Finanzas','Gastos y compras','Personal'][tab]}</h1>
+{tab===7&&<button className="primary" onClick={()=>staff('profile')}><UserPlus/>Nuevo trabajador</button>}{tab===6&&<div className="tools"><button onClick={()=>show('expense')}><Plus/>Nuevo gasto</button><button className="primary" onClick={()=>show('purchase')}><ShoppingBasket/>Registrar compra</button></div>}
+{(tab===0||tab===4)&&<div className="search"><Search/><input placeholder={materials?"Buscar insumo...":"Buscar producto o código..."} value={q} onChange={e=>Q(e.target.value)}/></div>}
+
+{tab===4&&<button className="primary" onClick={()=>materials?show('material',{id:s.ms.length}):show('edit',{i:s.items.length,c:7,group:groups[cat||1]})}><Plus/>{materials?'Nuevo insumo':'Nuevo producto'}</button>}</div>
+ {[3,5,6].includes(tab)&&<div className="dateBasis box"><div className="tools">{['Jornada comercial','Fecha calendario'].map((t,i)=><button key={t} className={commercial===!i?'chosen':''} aria-pressed={commercial===!i} onClick={()=>setCommercial(!i)}>{t}</button>)}</div>
+ <small>{commercial?'Los turnos se agrupan por su fecha de apertura, incluso después de medianoche. Fuera de turno se usa la fecha indicada.':'Cada movimiento se agrupa por su fecha en Colombia. Se respetan las fechas manuales.'}
+ {commercial&&view.latest&&<b> {s.shift?'Apertura actual':'Última apertura'} · {view.latest}</b>}</small></div>}
+{tab===4&&<><div className="toolbar"><div className="tools"><button className={!materials?'chosen':''} onClick={()=>{V(false);Q('')}}><Package/>Catálogo</button><button className={materials?'chosen':''} onClick={()=>{V(true);Q('')}}><FlaskConical/>Insumos y preparaciones</button></div>
+{!s.items.some(x=>x.name==='Picada · Ejemplo')&&<button onClick={()=>show('sample')}>Ejemplo de picada</button>}</div>
+{materials&&<><p>Registra compras por peso, volumen o unidades. Las preparaciones combinan insumos en una receta reutilizable.</p>
+<div className="list">{s.ms.filter(m=>m.name.toLowerCase().includes(q.toLowerCase())).map(m=><button key={m.id} onClick={()=>show('material',m)}><span>{m.name}<small>{m.parts?'Preparación':'Compra'} · {m.amount} {m.unit}</small></span><span>{price(unitCost(m,s.ms))} / {base(m.unit)}<small>{m.stock!=null?'Disponible '+m.stock+' '+base(m.unit):m.parts?'Por receta':'Sin control de stock'}</small></span><Pencil/></button>)}</div>{!s.ms.length&&<p>Aún no tienes insumos. Empieza con «Nuevo insumo».</p>}</>}</>}
+{(tab===0||tab===4&&!materials)&&<><div className="cats">{groups.map((t,i)=><button key={t} className={cat===i?'chosen':''} onClick={()=>C(i)}>{t}</button>)}</div>
+<div className="grid">{selected.map(p=><button className="product" key={p.i} onClick={()=>tab===4?show('edit',p):add(p)}><div className={'pic bg'+p.i%6}>{p.c===7?<Icon className="generic"/>:<Art p={p}/>}</div><div className="info"><b>{p.name}</b>{p.variant&&<small>{p.variant}</small>}<div className="between"><strong>{p.price?money(p.price):'Fijar precio'}</strong><i>{tab===4?<Pencil/>:<Plus/>}</i></div> {tab===4&&<small>{p.parts?'Receta':'Reventa'} · {costing(p,s.ms)==null?'Costo pendiente':'Costo '+price(costing(p,s.ms))}</small>}{(p.hidden||p.stock!==null)&&<small>{p.hidden?'Oculto':'Stock '+p.stock}</small>}</div></button>)}</div>{!selected.length&&<p>{s.items.length?'No hay productos con ese nombre en esta categoría.':'Tu catálogo está vacío. Añade productos en la sección Productos.'}</p>}</>}
+{tab===1&&<div className="grid">{places.map(p=><button className={'box place '+(pending.includes(p)?'taken':'')} key={p} onClick={()=>choose(p)}><Store/>{p}<b>{pending.includes(p)?money(total(s.orders[p])):'Libre'}</b></button>)}</div>}
+{tab===7&&<Team key={shop} s={view} show={staff}/>}{tab===6&&<Outgoings key={shop} s={view} show={show}/>}{tab===5&&<Panel key={shop} s={view} show={show}/>}{tab===2&&<div className="box summary"><h2>{s.shift?'Turno en curso':'Caja cerrada'}</h2>{s.shift?<><p>Jornada comercial · Apertura {date(s.log.find(x=>x.id===s.shift).time)}</p>{report(r)}<ShiftTeam s={s} show={staff}/><div className="tools"><button className="primary" onClick={()=>Object.keys(s.onDuty).length?alert('Finaliza las jornadas del personal antes de cerrar.'):pending.length?alert('Termina los pedidos de '+pending.join(', ')):show('close')}>Cerrar caja</button></div><Outflows s={s} shift={s.shift}/></>:<><p>Registra el efectivo inicial antes de cobrar la primera venta.</p><button className="primary" onClick={()=>show('open')}>Abrir caja</button></>}</div>}
+{tab===3&&<Ledger key={shop} s={view} show={show} report={report} csv={download}/>}
+</section>
+{!tab&&<><aside className={cart?'visible':''}><div className="between"><h2>Pedido actual</h2><button className="icon" aria-label="Vaciar pedido" disabled={!lines.length} onClick={()=>confirm('¿Retirar todos los productos pendientes? Los pagos confirmados se conservan en Historial.')&&order([])}><Trash2/></button><button className="mobile" onClick={()=>K(false)}><X/></button></div>
+<button className="select" onClick={()=>go(1)}><Store/>{place}<ChevronDown/></button>
+<div className="lines">{!lines.length?<div className="empty"><i><ShoppingBag/></i><h3>Tu pedido está vacío</h3><p>Selecciona un producto del menú<br/>para agregarlo al pedido.</p></div>:lines.map((l,i)=><article key={i}><div className="between"><b>{l.name}</b><b>{money(l.qty*l.price)}</b></div><small>{l.flavor} · {money(l.price)} c/u</small><div className="step"><button onClick={()=>order(lines.map((v,j)=>j===i?{...v,qty:v.qty-1}:v))}><Minus/></button>{l.qty}<button onClick={()=>add({...s.items[l.i],...l},l.flavor)}><Plus/></button></div></article>)}<Paid paid={paid} show={show}/></div>
+<div className="foot">{paidTotal?<>{row('Total de la cuenta',money(sum+paidTotal))}{row('Pagado',money(paidTotal))}</>:row('Productos',lines.reduce((a,l)=>a+l.qty,0))}<div className="between"><h2>{paidTotal?'Saldo pendiente':'Total'}</h2><h2>{money(sum)}</h2></div>
+{sum>0&&s.team.some(w=>w.active)&&!paidTotal&&<button className="consume" onClick={()=>staff('consume')}><Users/>Consumo de trabajador</button>}<div className="splitbuttons"><button disabled={!sum||!ready} onClick={()=>show(s.shift?'split':'open')}>Dividir cuenta</button><button disabled={!sum||!ready} onClick={()=>show(s.shift?'mix':'open')}>Pago mixto</button></div>
+<button disabled={!sum||!ready} className="primary full" onClick={()=>show(s.shift?'pay':'open')}>{s.shift||!sum?paidTotal?'Cobrar saldo':'Cobrar todo':'Abrir caja para cobrar'}<ArrowRight/></button></div></aside><button className="mobile bar primary" onClick={()=>K(true)}><ShoppingBag/>Ver pedido · {place} <b>{money(sum)}</b></button></>}
+</main>
+ {modal==='staff'?<StaffForm key={obj.kind+obj.id} s={s} action={obj} show={staff} save={save} busy={busy} place={place} close={consumed=>{M('');if(consumed===true)K(false)}}/>:['pay','split','mix'].includes(modal)?<Checkout s={s} place={place} mode={modal} busy={busy} save={save} close={()=>M('')} done={x=>{if(!x.remaining.length)K(false);show('receipt',x)}}/>:['purchase','expense','supplier'].includes(modal)?<Movement preset={obj} mode={modal} busy={busy} s={s} close={()=>M('')} save={save} today={day(Date.now())} expected={r.expected}/>:['edit','material','shops','business','sample'].includes(modal)?<div className="overlay"><div className="box modal wide">
+{['edit','material'].includes(modal)?<Editor mat={modal==='material'} obj={obj} s={s} save={save} groups={groups} busy={busy} close={()=>M('')}/>:<>
+<div className="between"><h2>{modal==='shops'?'Mis negocios':modal==='sample'?'Costo de una picada':'Datos del negocio'}</h2><button onClick={()=>M('')}><X/></button></div>
+{modal==='shops'?<><div className="list">{root.shops.map((v,i)=><button key={i} onClick={()=>switchTo(i)}><span>{v.name}<small>{types[v.kind]}</small></span>{i===shop?'Actual':'Cambiar'}</button>)}</div><div className="tools"><button onClick={()=>show('business',{...s,id:shop,done:switchTo})}><Settings/>Editar actual</button><button className="primary" onClick={()=>show('business',{id:root.shops.length,done:switchTo})}><Plus/>Crear negocio</button></div></>:modal==='sample'?<><p>Se agregarán seis insumos, una preparación de salsa rosada y una picada oculta en ventas. Los precios y cantidades son ilustrativos. No se modificarán tus productos existentes.</p><button className="primary full" onClick={()=>{const data=example(s.ms.length,s.items.length);save({type:'example',...data},()=>{V(false);C(0);Q('');show('edit',data.item)})}}>Cargar y revisar receta</button></>:<Shop obj={obj} save={save} busy={busy}/>}</>}
+</div></div>:modal&&<div className="overlay"><form className="box modal" onSubmit={submit} key={modal}>
+<div className="between"><h2>{{edit:'Producto',flavor:obj.name,open:'Abrir caja',close:'Cerrar caja',pay:'Cobrar · '+place,receipt:s.name,void:'Anular recibo #'+obj.num}[modal]}</h2><button type="button" onClick={()=>M('')}><X/></button></div>
+{modal==='flavor'&&<><p>Elige el sabor</p><div className="choices">{flavors.map(f=><button type="button" key={f} onClick={()=>add(obj,f)}>{f}</button>)}</div></>}
+{modal==='open'&&<>{payInput('Base inicial en efectivo (COP)')}<OpenTeam s={s}/>{action('Abrir caja')}</>}
+
+{modal==='close'&&<>{report(r)}<ShiftTeam s={s} read/><Outflows s={s} shift={s.shift}/>{payInput('Efectivo contado (COP)')}{row('Diferencia',money(+amount-r.expected))}{action('Confirmar cierre')}</>}
+{modal==='void'&&<><p>Confirma la devolución de {money(obj.value)} por {methodText(obj)}. {s.paid[obj.place]?.includes(obj.id)?'Los productos volverán al saldo pendiente.':''} La venta se descontará del turno y se reintegrará el inventario. El reembolso se realiza por separado.</p>{note('Motivo')}{action('Confirmar anulación')}</>}
+{receipt&&<><h3>{obj.type==='sale'?titles.sale:movementName(obj)||titles[obj.type]} {obj.num?'#'+obj.num:''} {obj.voided?obj.type==='expense'?'· ANULADO':'· ANULADA':obj.changes?.length?'· CORREGIDO':''}</h3><p>{s.address}<br/>{obj.day||date(obj.time)} · {obj.place||(obj.shift?'Turno '+obj.shift:obj.type==='open'?'Turno '+obj.id:'Fuera de turno')}</p><hr/>
+{obj.businessDay&&obj.businessDay!==obj.calendarDay&&<p>Jornada {obj.businessDay} · Calendario {obj.calendarDay}</p>}
+{obj.lines?.map((l,i)=><div key={i}>{row(l.qty+' × '+l.name+' '+l.flavor,money(l.price*l.qty))}</div>)}
+{obj.discount>0&&row('Descuento',money(obj.discount))}
+{obj.report&&<>{s.log.some(x=>x.shift===obj.shift&&x.changes?.some(c=>c.id>obj.id))&&<p>Cierre original. Hay cambios posteriores en Finanzas.</p>}{report(obj.report)}<ShiftTeam s={s} shift={obj.shift} read/><Outflows s={s} shift={obj.shift}/></>}
+{obj.changes?.map(c=><p key={c.id}>{c.action==='cancel'?'Anulación':'Corrección'} · {date(c.time)} · {c.reason}</p>)}
+{obj.invoice&&<p>Factura {obj.invoice}</p>}{obj.category&&<p>{obj.category} · {obj.vendor}</p>}
+{obj.goods?.map((l,i)=><div key={i}>{row(l.name+' · '+l.qty+' '+l.unit,money(l.value))}</div>)}
+{obj.payments?.length>1&&obj.payments.map(p=>row(p.method,money(p.value)))}
+{obj.staffUse?<>{row('Costo de productos',obj.staffCost==null?'Sin configurar':money(obj.staffCost))}{row('Descontado del saldo',money(obj.recovered))}<small>Sin movimiento de caja</small></>:row(obj.report?'Contado':obj.payments?.length>1?'Total mixto':obj.method||'Valor',money(obj.value))}
+{obj.remaining?.length>0&&!obj.voided&&row('Saldo al emitir',money(total(obj.remaining)))}
+{obj.report&&row('Diferencia',money(obj.diff))}
+{obj.type==='sale'&&byMethod(obj,'Efectivo')>0&&<>{row('Efectivo recibido',money(obj.received))}{row('Cambio',money(obj.received-byMethod(obj,'Efectivo')))}</>}
+{obj.reference&&<p>Recibo #{obj.reference}</p>}<p>{obj.note}</p><small>Control interno · No es factura electrónica ni documento equivalente DIAN.</small>
+<button type="button" className="primary full" onClick={()=>window.print()}><Printer/>Imprimir / PDF</button>
+{obj.type==='sale'&&!obj.voided&&obj.shift===s.shift&&<button type="button" className="full" onClick={()=>show('void',obj)}>Anular venta</button>}</>}
+</form></div>}
+</div>}

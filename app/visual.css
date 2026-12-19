@@ -1,0 +1,304 @@
+/* Underwater · shared screen styles. Receipts keep their print layout. */
+@media screen{
+.menuPreview header{background:#102a43;color:white;padding:20px;border-radius:12px;margin:12px 0}
+.menuPreview header small{color:#b8e8e6;letter-spacing:.12em}
+.previewItems{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:12px;margin:16px 0}
+.previewItems article{border:1px solid #dbe4ef;border-radius:12px;overflow:hidden;background:white}
+.previewItems article img{width:100%;height:120px;object-fit:cover}
+.previewItems article div{padding:12px;display:grid;gap:5px}
+.previewItems article strong{color:#087452}
+.previewItems article small{color:#667085}
+.businessDashboard{display:grid;gap:18px}
+.dashboardDate{color:#667085;font-size:14px}
+.dashboardMetrics,.dashboardColumns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.dashboardMetrics button{background:white;border:1px solid #dbe4ef;padding:18px;display:flex;align-items:center;gap:12px;text-align:left}
+.dashboardMetrics button>svg:first-child{color:#1769d2}
+.dashboardMetrics button>svg:last-child{margin-left:auto;width:16px;color:#667085}
+.dashboardMetrics small,.dashboardMetrics strong{display:block}
+.dashboardMetrics strong{font-size:clamp(19px,2vw,28px);color:#102a43}
+.dashboardColumns{grid-template-columns:repeat(2,minmax(0,1fr))}
+.dashboardColumns .box{padding:20px}
+.dashboardColumns .row{gap:10px}
+@media(max-width:850px){.dashboardMetrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.dashboardColumns{grid-template-columns:1fr}.dashboardMetrics button{padding:12px;gap:6px}.dashboardMetrics button>svg:last-child{display:none}}
+.floorResults{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0 14px;color:#667085}
+.floorResults button{min-height:34px;padding:6px 10px;font-size:13px}
+.kitchenCard.delayedTicket{border-left:4px solid #e9a23b}
+.ticketDelay{color:#854900;background:#fff2d9;border-radius:6px;padding:4px 8px;display:inline-block}
+.catalogHeading{display:flex;align-items:center;justify-content:space-between;margin:22px 0 14px;border-top:1px solid #dbe4ef;padding-top:18px}
+.catalogHeading h2{font-size:clamp(19px,1.6vw,25px);color:#102a43}
+.catalogHeading p{font-size:13px;color:#667085;margin-top:3px}
+.menuCards .menuItem{border-color:#dbe4ef}
+.menuCards .menuItem:focus-within{outline:2px solid #1769d2;outline-offset:2px}
+.menuCards .info b{color:#102a43;line-height:1.3}
+.menuCards .info strong{color:#087452;font-variant-numeric:tabular-nums}
+}
+@media print{
+ body:has(.menuPreview) *{visibility:hidden}
+ body:has(.menuPreview) .menuPreview,body:has(.menuPreview) .menuPreview *{visibility:visible}
+ body:has(.menuPreview) .menuPreview{position:absolute;left:0;top:0;width:100%;max-width:none;max-height:none;overflow:visible;background:white;color:black;box-shadow:none}
+ body:has(.menuPreview) .previewControls{display:none!important}
+ .previewItems article{break-inside:avoid}
+}
+@media screen{
+body{--blue:#1559c1;--teal:#1362c5;--navy:#102947;--line:#dbe4ef;--wash:#eaf2ff;--green:#087452;--amber:#854900;--purple:#6848a6;--red:#b42942;background:#f3f6fb;color:var(--navy);font-family:"Segoe UI",system-ui,sans-serif;line-height:1.38}
+button,input,select,textarea,summary{touch-action:manipulation}
+button{border-radius:11px;min-height:40px;padding:10px 14px}
+button:not(:disabled):hover{border-color:#94b6ec;background-color:#edf5ff}
+button.primary,button.chosen,.cats button.chosen,.uw button.primary{background:var(--blue);color:white;border-color:var(--blue)}
+button:is(.primary,.chosen):not(:disabled):hover{background:#10499e;color:white}
+button.danger,button[aria-label*="Quitar"],button[aria-label*="Vaciar"],button[aria-label*="Eliminar"]{color:var(--red)}
+button.danger:not(:disabled):hover{background:#ffebed;color:#921431}
+:focus-visible{outline:3px solid #5496ec;outline-offset:2px}
+button:active:not(:disabled){transform:scale(.985)}
+button svg{flex-shrink:0}
+input:not([type=checkbox],[type=radio]),select,textarea{min-width:0;max-width:100%;border-radius:10px;min-height:43px}
+input:focus,select:focus{border-color:#669aea}
+small,p{line-height:1.45}
+strong,b,.metric,.row{font-variant-numeric:tabular-nums}
+h1,h2,h3{line-height:1.2;letter-spacing:-.03em}
+h1{font-size:clamp(23px,2vw,32px)}
+h2{font-size:21px}
+.session{background:var(--navy);color:#f6fbff;padding:3px 3%;gap:12px;min-height:39px}
+.session>strong{margin-right:auto;font-weight:500}
+.sessionMenu{position:relative;z-index:8}
+.sessionMenu summary{display:flex;align-items:center;gap:7px;cursor:pointer;min-height:34px;font-weight:600}
+.sessionMenu summary:after{content:'⌄';font-size:16px}
+.sessionMenu>div{position:absolute;right:0;top:100%;border:1px solid var(--line);background:white;color:var(--navy);border-radius:14px;padding:6px;width:min(255px,88vw);box-shadow:0 10px 36px #142d5133}
+.sessionMenu button{width:100%;justify-content:flex-start;border:none;min-height:44px;font-size:14px}
+.sessionMenu button:last-child{color:var(--red);border-top:1px solid var(--line)}
+.posHead{height:auto;min-height:70px;gap:12px}
+.posHead nav{gap:3px}
+.posHead nav button{padding:11px 12px;position:relative;color:#425570}
+.posHead nav button.active{background:var(--wash);color:var(--blue)}
+.posHead nav button.active:after{content:"";position:absolute;bottom:0;width:55%;height:3px;background:var(--blue);border-radius:3px}
+.posHead nav button[data-group]+button:is(:nth-child(4),:nth-child(6)){margin-left:11px}
+.posHead nav button:is(:nth-child(4),:nth-child(6)):before{content:"";position:absolute;height:22px;border-left:1px solid var(--line);left:-8px}
+.navMore{display:none}
+.posHead .status{background:#f0f3f8;color:#52647d;white-space:nowrap}
+.posHead .status.on{background:#ddf7ec;color:var(--green)}
+.posHead .status.on em{background:var(--green)}
+.brand i,.uwLogo i{background:linear-gradient(145deg,#1c78d8,#1846ab)}
+.area,.box,.between>*,.tools>*,.metric,.heading>*{min-width:0}
+.box,aside,.product,.station,.uwCard{border-color:var(--line);box-shadow:0 3px 9px #193d7106,0 1px 2px #193d7105;border-radius:16px}
+.heading{flex-wrap:wrap;row-gap:12px}
+.search{border-color:var(--line);max-width:100%}
+.cats{margin:16px 0}
+.cats button{min-height:40px}
+.box.metric{border-top:3px solid var(--accent,#4878c8);text-align:left}
+.metric.tone0{--accent:var(--blue)}
+.metric.tone1{--accent:#d18217}
+.metric.tone2{--accent:var(--green)}
+.metric.tone3{--accent:var(--purple)}
+.metric i{color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,white)}
+.overview .metric strong,.cashNow strong{font-size:clamp(20px,2.1vw,33px);overflow-wrap:anywhere}
+.overview .tone2 strong{color:var(--green)}
+.overview .metric .negative{color:var(--red)}
+.caution,.lowQty,.changeDue.short{background:#fff2d9!important;color:var(--amber)!important}
+.lowQty{border-radius:6px;padding:3px 6px}
+.fold,.productReport,.saleSettings{border:1px solid var(--line);background:#fff;border-radius:12px;margin:12px 0;padding:0}
+.fold>summary,.productReport>summary,.saleSettings>summary{display:flex;align-items:center;gap:8px;cursor:pointer;color:#274b77;font-size:14px;font-weight:650;padding:14px;min-height:48px}
+.fold>summary:after,.productReport>summary:after,.saleSettings>summary:after{content:"+";margin-left:auto;font-size:18px;line-height:1}
+:is(.fold,.productReport,.saleSettings)[open]>summary:after{content:"−"}
+:is(.fold,.productReport,.saleSettings)[open]{padding:0 15px 15px}
+:is(.fold,.productReport,.saleSettings)[open]>summary{margin:0 -15px 12px;border-bottom:1px solid var(--line)}
+.fold>summary small{font-weight:400;margin:0;color:#5a6c85}
+.dateBasis.fold{display:block;width:fit-content;max-width:100%;margin:15px 0}
+.dateBasis.fold summary{min-height:40px;padding:10px 14px;font-size:13px}
+.cashNow{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:18px 0}
+.cashNow span{background:var(--wash);border-radius:12px;padding:14px;font-size:14px;color:#254b84}
+.cashNow strong{display:block;font-size:22px;margin-top:5px}
+.cashNow span:first-child,.changeDue{background:#e4f7ef;color:var(--green)}
+.area2 .summary{max-width:780px;margin-inline:auto}
+.area2 .summary>.tools>.primary{margin-left:auto}
+.area2 .summary>.tools{position:sticky;bottom:0;padding-block:10px;background:white;z-index:1}
+.overlay{background:#0a244673;backdrop-filter:blur(3px);grid-template-columns:minmax(0,1fr)}
+.modal{scroll-padding-block:70px;overscroll-behavior:contain}
+body:has(.overlay){overflow:hidden}
+.productForm>.between:first-child,.checkout>.between:first-child{border-bottom:1px solid var(--line);padding-bottom:10px}
+.submitBar,.overlay form.modal>button.primary.full:last-child{position:sticky;bottom:0;z-index:2;box-shadow:0 0 0 7px #fff;min-height:49px}
+.productForm input[type=file]{background:#f6f9fe;padding:8px}
+.productForm input::file-selector-button{border:none;background:#e1edff;color:#164985;border-radius:7px;padding:8px;font-weight:600;cursor:pointer}
+.productForm .fold[open]{background:#f8faff}
+.productForm .costbox,.checkout .costbox{background:var(--wash);border-radius:12px}
+.sell aside{height:calc(100dvh - 156px);padding:18px;top:14px}
+aside h2 small{display:inline;font-size:13px;letter-spacing:0;white-space:nowrap}
+aside .lines{scrollbar-width:thin;min-height:100px}
+.placeTools .select{color:var(--blue);background:var(--wash)}
+.orderRail .chosen b{color:inherit}
+.station{border-top:4px solid var(--ink)}
+.stationMain{gap:10px}
+.station>.between button:last-child{color:var(--ink);background:var(--wash);font-weight:700}
+.station>.between button{min-height:44px}
+.floorSummary>div:first-child{border-left:4px solid var(--blue)}
+.floorSummary>div:last-child{border-left:4px solid var(--green)}
+.revisionDone{position:fixed;display:flex;align-items:center;gap:10px;left:50%;top:14px;transform:translateX(-50%);background:#075943;color:#fff;border-radius:14px;box-shadow:0 8px 32px #10312733;z-index:30;max-width:94vw;width:max-content;text-align:left;padding:8px 9px 8px 16px;font-size:14px}
+.revisionDone svg{flex-shrink:0}
+.revisionDone button{padding:7px;min-height:34px;border:none;background:transparent;color:white}
+.revisionDone button:hover:not(:disabled){background:#ffffff20}
+@media(max-width:1440px){.posHead nav button{padding:10px 7px;font-size:13px}.posHead{padding-inline:2%}.posHead .brand{max-width:17%}}
+@media(min-width:931px) and (max-width:1250px){.posHead nav button{flex-direction:column;gap:3px;padding:7px 5px;font-size:12px}.posHead .brand{max-width:15%}.posHead .status{padding:9px;font-size:12px}.posHead{gap:5px}}
+@media(max-height:700px) and (min-width:931px){.sell aside{overflow:auto;min-height:0;height:calc(100dvh - 145px)}aside .lines{flex:none;min-height:120px;overflow:visible}}
+}
+@media screen{
+.teamSelect{display:none}
+.floorBar input.tableSearch{max-width:220px;margin:0;font-size:14px}
+.activitySearch label{margin:6px 0}
+.activityBody .fold{margin:0 0 10px}
+.auditRow:not(.labels):hover,.spendRow:hover{background:#f1f6ff}
+.spendRow,.auditRow,.stationMain,.stockEntry,.profiles>.box,.uwLine,.row,.profitItem,.activityWindow{overflow-wrap:anywhere}
+.area .tools,.heading,.spendRow,.floorBar{flex-wrap:wrap}
+.area .tools>button,.area .tools>select{max-width:100%}
+.hr .profiles>.box{border-top:3px solid #739cda}
+.session .registerMode{margin:0}
+.area4 .toolbar{align-items:center}
+@media(max-width:930px){
+.posHead{padding:10px 4% 6px;position:relative;gap:8px}
+.posHead .brand{max-width:48%;margin-right:auto}
+.posHead .status,.navMore{padding:8px;font-size:13px;min-height:42px}
+.navMore{display:flex;order:2;max-width:34%;background:var(--wash);color:var(--blue)}
+.posHead nav{order:3;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;gap:4px}
+.posHead nav:not(:has(:nth-child(3))){grid-template-columns:repeat(2,minmax(0,1fr))}
+.posHead nav button{flex-direction:row;white-space:normal;font-size:14px;min-height:44px;gap:6px;line-height:1.15}
+.posHead nav button[data-group]+button:is(:nth-child(4),:nth-child(6)){margin:0}
+.posHead nav button:is(:nth-child(4),:nth-child(6)):before{display:none}
+.posHead:not(.expanded) nav button:nth-child(n+4){display:none}
+.posHead.expanded nav button:nth-child(n+4){border:1px solid var(--line);font-size:13px}
+.session{padding:3px 4%;gap:8px;font-size:12px}
+.sessionMenu summary{min-height:40px}
+.saleSettings,.area .box,.activityBody,.modal{max-width:100%}
+.sell aside.visible{height:100dvh;top:0;min-height:0;overflow:auto;padding:16px 4% calc(14px + env(safe-area-inset-bottom))}
+aside.visible .lines{min-height:135px}
+.sell{padding-bottom:calc(105px + env(safe-area-inset-bottom))}
+.sell .bar{z-index:3;bottom:calc(12px + env(safe-area-inset-bottom));font-size:15px;overflow-wrap:anywhere}
+body:has(aside.visible){overflow:hidden}
+.area .cats:not(.teamNav){display:flex;flex-wrap:nowrap;overflow-x:auto;padding:3px 0;scrollbar-width:thin}
+.area .cats button{flex-shrink:0;min-height:43px;font-size:13px}
+.teamSelect{display:block}
+.cats.teamNav{display:none}
+.area4>.toolbar>.tools{display:grid;width:100%;grid-template-columns:repeat(2,minmax(0,1fr))}
+.area4>.toolbar>.tools>button{min-height:46px}
+.area4>.toolbar>.tools>button:last-child{grid-column:1/-1}
+.inventory,.hr,.ledger,.spending,.finance,.area .toolbar,.overlay>*,.productProfit{min-width:0;max-width:100%}
+input:not([type=checkbox],[type=radio]),select,textarea{font-size:16px!important}
+button:not(.icon,.starBtn,.editLine,.product,.stationMain,.auditRow){min-height:44px}
+.menuItem .editLine{min-height:42px;flex-wrap:wrap;gap:4px}
+.menuItem .starBtn{min-width:36px;min-height:36px}
+.modal input,.modal select{min-height:44px}
+.modal input[type=checkbox],.modal input[type=radio]{min-height:initial}
+}
+@media(max-width:640px){
+.session .registerMode{font-size:10px;padding:4px 6px;max-width:35%}
+.session>strong:not(.registerMode){max-width:32%}
+.sessionMenu{margin-left:auto}
+.posHead .brand{max-width:calc(100% - 125px)}
+.navMore{position:absolute;bottom:6px;right:4%;max-width:23%;width:23%;font-size:12px;padding:4px;gap:2px;flex-direction:column;line-height:1.15;min-height:56px}
+.posHead:not(.expanded):has(.navMore) nav{width:74%}
+.posHead:has(.navMore) nav button{flex-direction:column;min-height:56px;font-size:12px;gap:3px;padding:5px 2px}
+.posHead.expanded nav{grid-template-columns:repeat(3,minmax(0,1fr))}
+.posHead.expanded .navMore{width:30%;max-width:30%}
+.posHead.expanded nav button:nth-child(n+4){font-size:12px}
+.posHead nav button svg{width:19px;height:19px}
+main{padding:17px 4% 34px}
+.heading .search{width:100%;order:3}
+.heading .search input{min-height:38px}
+.heading h1{font-size:23px}
+.area4 .heading>.primary{max-width:54%;font-size:13px;padding:9px}
+.heading .tools{width:100%;display:grid;grid-template-columns:1fr 1fr}
+.heading .tools button{padding:8px}
+.floorBar>.tools{width:100%;display:grid;grid-template-columns:1fr 1fr}
+.floorBar input.tableSearch{max-width:100%;grid-column:1/-1}
+.floorBar select{width:100%;padding-inline:6px}
+.floorSummary{gap:7px}
+.floorSummary>div{min-width:0;padding:10px;overflow-wrap:anywhere}
+.floorSummary strong{font-size:17px}
+.floorGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.stationMain{padding:10px;gap:7px}
+.stationMain strong{font-size:17px}
+.stationMain b{font-size:15px}
+.stationMain .between{gap:5px}
+.station .stationBadge{font-size:11px;padding:4px 6px}
+.station>.between{flex-direction:column-reverse;gap:0}
+.station>.between button{width:100%;font-size:13px;padding:7px}
+.stationMeta{flex-wrap:wrap}
+.overlay{padding:0;align-items:end}
+.overlay>.modal{border-radius:20px 20px 0 0;width:100%;padding:17px 4% calc(14px + env(safe-area-inset-bottom));max-height:96dvh}
+.modal .between{flex-wrap:wrap}
+.modal .between>h2{max-width:78%}
+.modal .tools{flex-wrap:wrap}
+.fold>summary{font-size:14px;flex-wrap:wrap;gap:6px}
+.fold>summary small{font-size:12px}
+.fold[open]{padding-inline:10px}
+.fold[open]>summary{margin-inline:-10px}
+.fold .duo,.productForm>.duo,.cashNow{grid-template-columns:minmax(0,1fr)}
+.cashNow{gap:6px}
+.cashNow span{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px;padding:10px}
+.cashNow strong{font-size:18px;margin:0}
+.area .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.area .stats .metric{padding:11px}
+.area .metric .between{align-items:flex-start;font-size:13px}
+.area .metric i{display:none}
+.area .metric strong{font-size:clamp(17px,4.6vw,22px);overflow-wrap:anywhere}
+.area .metric small{font-size:12px}
+.area .tools{gap:6px}
+.area .toolbar{flex-wrap:wrap}
+.area .auditBar,.area .toolbar>.tools{max-width:100%}
+.area .auditBar .search{flex-basis:100%}
+.auditRow:not(.labels){grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;text-align:left;font-size:14px}
+.auditRow>span:nth-child(3),.auditRow>span:nth-child(6),.auditRow>b{text-align:left}
+.auditRow small{white-space:normal}
+.auditRow>span:nth-child(even){text-align:right}
+.ledger .auditRow>svg{display:none}
+.area .box.metric{margin-top:8px}
+.revisionDone{font-size:13px}
+}
+@media(max-width:360px){.floorGrid{grid-template-columns:1fr}.station>.between{flex-direction:row}.session>strong:not(.registerMode){max-width:25%}.posHead nav button{font-size:12px}.area .stats .metric{padding:8px}}
+}
+@media print{.revisionDone,.navMore,.sessionMenu{display:none!important}}
+
+@media screen{
+.opsSelect{display:none}
+.sessionMenu:not([open]){z-index:auto}
+.outOfStock{color:var(--red)}
+
+.area .dateBasis.fold:not([open]){padding:0}
+.area .dateBasis.fold[open]{padding:0 15px 15px}
+@media(max-width:640px){
+.opsSelect{display:flex;align-items:center;gap:12px;margin:10px 0;font-weight:600}
+.opsSelect select{margin:0;flex:1}
+.opsTabs{display:none}
+.floorSummary{display:grid;grid-template-columns:1.35fr 1fr 1fr;padding:12px;gap:8px}
+.floorSummary>div{padding:0 0 0 7px}
+.floorSummary small{font-size:12px;line-height:1.25}
+.floorSummary strong{font-size:16px}
+.session .registerMode{order:0}
+.productForm input[type=file]{font-size:13px!important}
+.checkout .choices{flex-wrap:wrap}
+.sell aside.visible{z-index:9}
+.navMore[aria-expanded=false]{overflow-wrap:anywhere}
+}
+}
+@media screen{
+.modal.checkout{display:flex;flex-direction:column;overflow:hidden}
+.modal.checkout>.between,.modal.checkout>.submitBar{flex:none;margin:0;padding:10px 0}
+.modal.checkout>.submitBar{position:static;margin-top:10px;box-shadow:none}
+.payScroll{overflow:auto;overscroll-behavior:contain;min-height:0;scroll-padding:12px;scrollbar-width:thin;padding:3px 5px 12px}
+.modal.checkout>.warn{margin:6px 0;max-height:20dvh;overflow:auto;flex:none}
+.modal .submitBar:disabled,.overlay form.modal>button.primary.full:last-child:disabled{opacity:1;color:#f8faff;background:#657b99}
+.modal label.photoPicker{position:relative;display:flex;justify-content:center;align-items:center;border:1px dashed #96b3df;padding:12px;gap:8px;border-radius:10px;color:#255997;background:#f4f8ff;cursor:pointer;margin:12px 0;font-weight:600}
+.photoPicker input[type=file]{position:absolute;inset:0;margin:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.photoPicker:focus-within{outline:3px solid #5496ec}
+button.danger,.modal button.danger{color:var(--red);border-color:#e6adba;background:#fff6f7}
+@media(max-height:450px){.modal.checkout>.between{padding-block:3px}.overlay>.modal.checkout{padding-block:6px}}
+}
+@media screen and (max-width:930px){
+.step button{min-width:40px;min-height:42px}
+.roundChoice label{min-height:42px}
+.roundChoice input[type=checkbox]{width:22px;height:22px}
+.pick{flex-wrap:wrap}
+.pick .step{margin-left:auto}
+.foot .splitbuttons button{padding:10px 6px}
+}
+@media screen and (max-height:560px){
+.sell aside.visible .lines{flex:none;overflow:visible}
+}

@@ -1,0 +1,37 @@
+import {useState} from 'react'
+import {X,Plus,Minus,CheckCircle2} from 'lucide-react'
+import {pays,total} from './model'
+import {price} from './cost'
+import {makeSale,divide,methodText} from './payments'
+export function Paid({paid,show}){
+return paid.length?<div className="paid"><h3><CheckCircle2/> Pagado</h3>{paid.map(x=><button key={x.id} onClick={()=>show('receipt',x)}><span>#{x.num} · {methodText(x)}<small>{x.lines.map(l=>l.qty+' × '+l.name+' '+l.flavor).join(', ')}</small></span><b>{price(x.value)}</b></button>)}</div>:null}
+export default function Checkout({s,place,mode,close,save,busy,done}){
+ const lines=s.orders[place],split=mode==='split'
+ const [qty,Q]=useState(()=>lines.map(l=>split?0:l.qty)),[mix,M]=useState(mode==='mix'),[method,H]=useState('Efectivo'),[amounts,A]=useState({}),[cash,C]=useState(''),[discount,D]=useState(''),[error,E]=useState('')
+ const {selected,remaining}=divide(lines,qty),sum=total(selected),due=sum-Number(discount)
+ const payments=mix?pays.map(method=>({method,value:Number(amounts[method]||0)})).filter(p=>p.value>0):[{method,value:due}]
+ const rest=due-payments.reduce((a,p)=>a+p.value,0),needed=payments.find(p=>p.method==='Efectivo')?.value||0
+ function change(i,n){Q(qty.map((v,j)=>i===j?n:v));C('');A({});D('');E('')}
+ function amount(m,v){A({...amounts,[m]:v});if(m==='Efectivo')C('')}
+ function submit(e){
+ e.preventDefault()
+ try{const sale=makeSale(s,place,qty,+discount,payments,needed?+cash:0,new FormData(e.currentTarget).get('note').trim());save(sale,done)}catch(ex){E(ex.message)}
+ }
+ return <div className="overlay"><form className="box modal checkout" onSubmit={submit}>
+ <div className="between"><h2>{split?'Dividir cuenta':mix?'Pago mixto':'Cobrar todo'} · {place}</h2><button type="button" aria-label="Cerrar" onClick={close}><X/></button></div>
+ {split&&<p>Elige las unidades que paga esta persona.</p>}
+ {lines.map((l,i)=><div className="pick" key={i}><div><b>{split?'':l.qty+' × '}{l.name}</b><small>{l.flavor} {price(l.price)} c/u</small></div>
+ {split?<div className="step"><button type="button" aria-label={'Restar '+l.name} disabled={!qty[i]} onClick={()=>change(i,qty[i]-1)}><Minus/></button>
+ <span>{qty[i]} de {l.qty}</span>
+ <button type="button" aria-label={'Sumar '+l.name} disabled={qty[i]>=l.qty} onClick={()=>change(i,qty[i]+1)}><Plus/></button></div>:<b>{price(l.qty*l.price)}</b>}</div>)}
+ <div className="costbox"><div className="between"><b>Por cobrar ahora</b><strong>{price(Math.max(0,due))}</strong></div>{split&&<div className="between">Queda en la cuenta <b>{price(total(remaining))}</b></div>}</div>
+ <label>Descuento en este pago (COP)<input type="number" min="0" max={Math.max(0,sum-1)} placeholder="0" value={discount} onChange={e=>D(e.target.value)}/></label>
+ <div className="between"><h3>Medio de pago</h3><button type="button" className={mix?'chosen':''} onClick={()=>{M(!mix);C('')}}>{mix?'Usar un medio':'Pago mixto'}</button></div>
+ {mix?<><p>Distribuye el total entre dos o más medios.</p>{pays.map(m=><div className="mixrow" key={m}><label htmlFor={'part'+m}>{m}</label><input id={'part'+m} type="number" min="0" max={Math.max(0,due)} value={amounts[m]||''} placeholder="0" onChange={e=>amount(m,e.target.value)}/><button type="button" disabled={rest<=0} onClick={()=>amount(m,String(rest+Number(amounts[m]||0)))}>Resto</button></div>)}<div className="row"><span>{rest<0?'Exceso':'Falta asignar'}</span><b>{price(Math.abs(rest))}</b></div></>:<div className="choices">{pays.map(m=><button type="button" className={m===method?'chosen':''} key={m} onClick={()=>{H(m);C('')}}>{m}</button>)}</div>}
+ {needed>0&&<><label>Efectivo recibido<input type="number" required min={needed} max="999999999" value={cash} onChange={e=>C(e.target.value)}/></label><div className="between"><button type="button" onClick={()=>C(String(needed))}>Monto exacto</button><b>Cambio {price(Math.max(0,cash-needed))}</b></div></>}
+ {payments.some(p=>p.method!=='Efectivo')&&<p>Verifica los pagos electrónicos antes de confirmar.</p>}
+ <label>Cliente o nota (opcional)<input name="note" maxLength="100"/></label>
+ {error&&<p className="warn">{error}</p>}
+ <button className="primary full" disabled={busy||due<=0||rest!==0||mix&&payments.length<2||needed>+cash}>Confirmar pago · {price(Math.max(0,due))}</button>
+ </form></div>
+}

@@ -1,0 +1,2 @@
+import {sqliteTable,integer,text} from 'drizzle-orm/sqlite-core'
+export const events=sqliteTable('events',{id:integer().primaryKey(),payload:text().notNull()})
