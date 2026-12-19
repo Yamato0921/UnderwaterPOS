@@ -11,6 +11,7 @@ interface AuthContextValue {
   settings: BusinessSettings | null;
   loading: boolean;
   configured: boolean;
+  authError: string | null;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -24,10 +25,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [business, setBusiness] = useState<Business | null>(null);
   const [settings, setSettings] = useState<BusinessSettings | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   const loadUserContext = useCallback(async (userId: string) => {
     try {
+      setAuthError(null);
       const { data: prof, error: profErr } = await supabase
         .from('profiles')
         .select('*')
@@ -38,6 +41,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setProfile(null);
         setBusiness(null);
         setSettings(null);
+        setAuthError(
+          profErr?.message
+            ? `No se pudo cargar tu perfil (${profErr.message}). Verifica que ejecutaste las migraciones SQL y creaste el registro en public.profiles.`
+            : 'Tu usuario no tiene un perfil asignado en public.profiles.'
+        );
         return;
       }
 
@@ -135,6 +143,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         settings,
         loading,
         configured: isSupabaseConfigured,
+        authError,
         signIn,
         signOut,
         refreshProfile,

@@ -15,7 +15,7 @@ const loginSchema = z.object({
 type LoginForm = z.infer<typeof loginSchema>;
 
 export function LoginPage() {
-  const { signIn, profile, configured } = useAuth();
+  const { signIn, profile, configured, authError } = useAuth();
   const navigate = useNavigate();
   const [serverError, setServerError] = useState<string | null>(null);
   const [showPass, setShowPass] = useState(false);
@@ -61,10 +61,10 @@ export function LoginPage() {
           </div>
         )}
 
-        {serverError && (
+        {(serverError || authError) && (
           <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-200 text-xs flex items-start gap-2.5">
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-400" />
-            <span>{serverError}</span>
+            <span>{serverError || authError}</span>
           </div>
         )}
 
