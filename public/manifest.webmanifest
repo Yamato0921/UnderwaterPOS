@@ -1,0 +1,17 @@
+{
+  "name": "UNDERWATER POS",
+  "short_name": "UNDERWATER",
+  "description": "Sistema integral de gestión comercial, ventas, inventarios y pedidos QR",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#071B2B",
+  "theme_color": "#071B2B",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

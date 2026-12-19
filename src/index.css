@@ -1,0 +1,53 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ocean-deep: #071B2B;
+  --color-ocean-navy: #0B253B;
+  --color-ocean-surface: #0F2F4A;
+  --color-ocean-border: #173F61;
+  --color-electric: #1687D9;
+  --color-turquoise: #20C6C3;
+  --color-abyss-white: #F5F8FC;
+  --color-slate-neutral: #A7B4C2;
+
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-display: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+}
+
+@layer base {
+  body {
+    background-color: #071B2B;
+    color: #F5F8FC;
+    font-family: var(--font-sans);
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+  }
+}
+
+/* Scrollbar sutil oceánico */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #071B2B;
+}
+::-webkit-scrollbar-thumb {
+  background: #173F61;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #20C6C3;
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+}
