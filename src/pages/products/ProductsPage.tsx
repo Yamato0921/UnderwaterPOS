@@ -6,6 +6,7 @@ import type { Category, Product, ProductVariant, ProductAddon } from '@/types/da
 import { formatCurrency } from '@/lib/format';
 import { Modal } from '@/components/ui/Modal';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { ProductArtwork } from '@/components/ui/ProductArtwork';
 import { toast } from 'sonner';
 
 export function ProductsPage() {
@@ -309,12 +310,8 @@ export function ProductsPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {filtered.map((p) => (
             <div key={p.id} className="bg-[#0B253B] border border-[#173F61] rounded-2xl overflow-hidden flex flex-col">
-              <div className="h-36 bg-[#071B2B] relative flex items-center justify-center">
-                {p.image_url ? (
-                  <img src={p.image_url} alt={p.name} className="w-full h-full object-cover" />
-                ) : (
-                  <Package className="w-10 h-10 text-[#173F61]" />
-                )}
+              <div className="relative">
+                <ProductArtwork imageUrl={p.image_url} name={p.name} className="w-full h-40" />
                 {p.out_of_stock_manual && (
                   <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-bold">
                     AGOTADO

@@ -1,10 +1,23 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useParams } from 'react-router-dom';
-import { Waves, ShoppingBag, Wifi, BellRing, Receipt, Plus, Minus, Sparkles, CheckCircle2 } from 'lucide-react';
+import {
+  Waves,
+  ShoppingBag,
+  Wifi,
+  BellRing,
+  Receipt,
+  Plus,
+  Minus,
+  CheckCircle2,
+  Search,
+  Star,
+  Clock,
+} from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { formatCurrency, ORDER_STATUS_META } from '@/lib/format';
 import type { OrderStatus } from '@/types/database';
 import { Modal } from '@/components/ui/Modal';
+import { ProductArtwork } from '@/components/ui/ProductArtwork';
 import { toast } from 'sonner';
 
 interface QrVariant { id: string; name: string; price_delta: number }
@@ -20,6 +33,14 @@ interface QrProduct {
   is_available: boolean;
   variants: QrVariant[];
   addons: QrAddon[];
+}
+interface QrActiveItem {
+  id: string;
+  product_name: string;
+  variant_name: string | null;
+  quantity: number;
+  line_total: number;
+  notes: string | null;
 }
 interface QrCartItem {
   key: string;
@@ -41,10 +62,17 @@ export function QrCustomerMenuPage() {
     table: { id: string; table_number: number; name: string };
     categories: { id: string; name: string }[];
     products: QrProduct[];
-    active_order: { id: string; order_number: number; status: OrderStatus; total_amount: number } | null;
+    active_order: {
+      id: string;
+      order_number: number;
+      status: OrderStatus;
+      total_amount: number;
+      items?: QrActiveItem[];
+    } | null;
   } | null>(null);
 
   const [selectedCat, setSelectedCat] = useState('all');
+  const [search, setSearch] = useState('');
   const [cart, setCart] = useState<QrCartItem[]>([]);
   const [customProd, setCustomProd] = useState<QrProduct | null>(null);
   const [selVar, setSelVar] = useState<QrVariant | null>(null);
@@ -54,6 +82,8 @@ export function QrCustomerMenuPage() {
   const [cartOpen, setCartOpen] = useState(false);
   const [customerName, setCustomerName] = useState('');
   const [wifiOpen, setWifiOpen] = useState(false);
+  const [orderDetailOpen, setOrderDetailOpen] = useState(false);
+  const [sentOrderModal, setSentOrderModal] = useState<{ orderNumber: number; total: number } | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const getSessionToken = () => {
@@ -82,22 +112,15 @@ export function QrCustomerMenuPage() {
     loadContext();
   }, [loadContext]);
 
+  // Sincronización automática en vivo del estado del pedido y disponibilidad de productos
   useEffect(() => {
-    if (!context?.active_order?.id) return;
-    const ch = supabase
-      .channel(`qr_order:${context.active_order.id}`)
-      .on(
-        'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'orders', filter: `id=eq.${context.active_order.id}` },
-        () => {
-          loadContext();
-        }
-      )
-      .subscribe();
-    return () => {
-      supabase.removeChannel(ch);
-    };
-  }, [context?.active_order?.id, loadContext]);
+    if (!qrToken) return;
+    const intervalMs = context?.active_order ? 4000 : 12000;
+    const timer = window.setInterval(() => {
+      loadContext();
+    }, intervalMs);
+    return () => window.clearInterval(timer);
+  }, [qrToken, context?.active_order, loadContext]);
 
   const currency = context?.settings?.currency || 'COP';
 
@@ -116,7 +139,7 @@ export function QrCustomerMenuPage() {
       if (existing) return prev.map((x) => (x.key === key ? { ...x, quantity: x.quantity + 1 } : x));
       return [...prev, { key, product: customProd, variant: selVar, addons: selAddons, quantity: 1, notes: itemNotes }];
     });
-    toast.success(`${customProd.name} añadido`);
+    toast.success(`${customProd.name} añadido al pedido`);
     setCustomProd(null);
   };
 
@@ -141,7 +164,7 @@ export function QrCustomerMenuPage() {
       toast.error(error.message);
       return;
     }
-    toast.success(`Pedido #${data.order_number} enviado a preparación`);
+    setSentOrderModal({ orderNumber: data.order_number, total: cartTotal });
     setCart([]);
     setCartOpen(false);
     loadContext();
@@ -179,103 +202,148 @@ export function QrCustomerMenuPage() {
     );
   }
 
-  const visibleProducts = context.products.filter(
-    (p) => selectedCat === 'all' || p.category_id === selectedCat
-  );
+  const visibleProducts = context.products.filter((p) => {
+    const catOk = selectedCat === 'all' || p.category_id === selectedCat;
+    const searchOk = p.name.toLowerCase().includes(search.toLowerCase());
+    return catOk && searchOk;
+  });
 
   return (
     <div className="min-h-screen bg-[#071B2B] text-[#F5F8FC] pb-28">
       {/* Header */}
-      <header className="sticky top-0 z-30 bg-[#071B2B]/90 backdrop-blur border-b border-[#173F61] px-4 py-3.5">
-        <div className="max-w-xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#0B253B] border border-[#20C6C3]/40 flex items-center justify-center text-[#20C6C3]">
+      <header className="sticky top-0 z-30 bg-[#071B2B]/90 backdrop-blur border-b border-[#173F61] px-4 lg:px-8 py-3.5">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#0B253B] border border-[#20C6C3]/40 flex items-center justify-center text-[#20C6C3]">
               <Waves className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="font-bold text-sm tracking-wide">{context.business.name}</h1>
-              <p className="text-xs text-[#20C6C3]">{context.table.name}</p>
+              <h1 className="font-bold text-sm sm:text-base tracking-wide">{context.business.name}</h1>
+              <p className="text-xs text-[#20C6C3] font-medium">{context.table.name}</p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
             {context.settings?.wifi_ssid && (
-              <button type="button" onClick={() => setWifiOpen(true)} className="p-2 rounded-xl bg-[#0B253B] border border-[#173F61] text-[#20C6C3] cursor-pointer" aria-label="Wi-Fi">
+              <button
+                type="button"
+                onClick={() => setWifiOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#0B253B] border border-[#173F61] hover:border-[#20C6C3] text-xs text-[#20C6C3] cursor-pointer"
+              >
                 <Wifi className="w-4 h-4" />
+                <span className="hidden sm:inline">Wi-Fi</span>
               </button>
             )}
-            <button type="button" onClick={() => handleQuickAction('call_waiter')} className="p-2 rounded-xl bg-[#0B253B] border border-[#173F61] text-amber-300 cursor-pointer" aria-label="Llamar mesero">
+            <button
+              type="button"
+              onClick={() => handleQuickAction('call_waiter')}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#0B253B] border border-[#173F61] hover:border-amber-400 text-xs text-amber-300 cursor-pointer"
+            >
               <BellRing className="w-4 h-4" />
+              <span className="hidden sm:inline">Llamar mesero</span>
             </button>
-            <button type="button" onClick={() => handleQuickAction('request_bill')} className="p-2 rounded-xl bg-[#0B253B] border border-[#173F61] text-emerald-300 cursor-pointer" aria-label="Solicitar cuenta">
+            <button
+              type="button"
+              onClick={() => handleQuickAction('request_bill')}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#0B253B] border border-[#173F61] hover:border-emerald-400 text-xs text-emerald-300 cursor-pointer"
+            >
               <Receipt className="w-4 h-4" />
+              <span className="hidden sm:inline">Pedir cuenta</span>
             </button>
           </div>
         </div>
       </header>
 
-      <div className="max-w-xl mx-auto px-4 pt-4 space-y-5">
-        {/* Active Order Tracker */}
+      <div className="max-w-7xl mx-auto px-4 lg:px-8 pt-6 space-y-6">
+        {/* Active Order Tracker (clickable para abrir modal de detalle) */}
         {context.active_order && (
-          <div className="p-4 rounded-2xl bg-[#0B253B] border border-[#20C6C3]/40 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#20C6C3] flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4" /> Pedido #{context.active_order.order_number}
-              </span>
-              <span className={`px-2.5 py-0.5 rounded-full text-[11px] border ${ORDER_STATUS_META[context.active_order.status].color}`}>
-                {ORDER_STATUS_META[context.active_order.status].label}
-              </span>
-            </div>
-            <p className="text-xs text-[#A7B4C2]">
-              Total actual: <strong className="text-[#F5F8FC]">{formatCurrency(context.active_order.total_amount, currency)}</strong>
-            </p>
-          </div>
-        )}
-
-        {/* Category Pills */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
           <button
             type="button"
-            onClick={() => setSelectedCat('all')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer ${
-              selectedCat === 'all' ? 'bg-[#20C6C3] text-[#071B2B]' : 'bg-[#0B253B] border border-[#173F61] text-[#A7B4C2]'
-            }`}
+            onClick={() => setOrderDetailOpen(true)}
+            className="w-full text-left p-4 rounded-2xl bg-[#0B253B] border border-[#20C6C3]/40 hover:border-[#20C6C3] transition flex flex-col sm:flex-row sm:items-center justify-between gap-2 cursor-pointer"
           >
-            Todo el menú
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-xl bg-[#20C6C3]/15 text-[#20C6C3]">
+                <Clock className="w-5 h-5" />
+              </div>
+              <div>
+                <p className="text-sm font-bold text-[#F5F8FC]">
+                  Pedido #{context.active_order.order_number} en curso
+                </p>
+                <p className="text-xs text-[#A7B4C2]">
+                  Total: <strong className="text-[#F5F8FC]">{formatCurrency(context.active_order.total_amount, currency)}</strong> • Toca para ver detalle
+                </p>
+              </div>
+            </div>
+            <span className={`self-start sm:self-center px-3 py-1 rounded-full text-xs font-semibold border ${ORDER_STATUS_META[context.active_order.status].color}`}>
+              {ORDER_STATUS_META[context.active_order.status].label}
+            </span>
           </button>
-          {context.categories.map((c) => (
+        )}
+
+        {/* Search + Category Pills */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="flex items-center gap-2 overflow-x-auto pb-1">
             <button
-              key={c.id}
               type="button"
-              onClick={() => setSelectedCat(c.id)}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer ${
-                selectedCat === c.id ? 'bg-[#20C6C3] text-[#071B2B]' : 'bg-[#0B253B] border border-[#173F61] text-[#A7B4C2]'
+              onClick={() => setSelectedCat('all')}
+              className={`px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer transition ${
+                selectedCat === 'all' ? 'bg-[#20C6C3] text-[#071B2B]' : 'bg-[#0B253B] border border-[#173F61] text-[#A7B4C2] hover:text-white'
               }`}
             >
-              {c.name}
+              Todo el menú
             </button>
-          ))}
+            {context.categories.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => setSelectedCat(c.id)}
+                className={`px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer transition ${
+                  selectedCat === c.id ? 'bg-[#20C6C3] text-[#071B2B]' : 'bg-[#0B253B] border border-[#173F61] text-[#A7B4C2] hover:text-white'
+                }`}
+              >
+                {c.name}
+              </button>
+            ))}
+          </div>
+
+          <div className="relative w-full md:w-72">
+            <Search className="w-4 h-4 text-[#A7B4C2] absolute left-3.5 top-2.5" />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar granizado o bebida..."
+              className="w-full pl-10 pr-4 py-2 rounded-xl bg-[#0B253B] border border-[#173F61] text-sm text-[#F5F8FC] focus:outline-none focus:border-[#20C6C3]"
+            />
+          </div>
         </div>
 
-        {/* Product List */}
-        <div className="space-y-3">
+        {/* Responsive Product Grid (Recuadros en PC/Tablet, Cards limpias en móvil) */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {visibleProducts.map((p) => (
             <div
               key={p.id}
-              className={`bg-[#0B253B] border border-[#173F61] rounded-2xl p-3 flex gap-3.5 items-center ${!p.is_available ? 'opacity-50' : ''}`}
+              className={`group bg-[#0B253B] border border-[#173F61] hover:border-[#20C6C3]/60 rounded-2xl overflow-hidden flex flex-col transition ${
+                !p.is_available ? 'opacity-50' : ''
+              }`}
             >
-              <div className="w-20 h-20 rounded-xl bg-[#071B2B] shrink-0 overflow-hidden flex items-center justify-center">
-                {p.image_url ? (
-                  <img src={p.image_url} alt={p.name} className="w-full h-full object-cover" />
-                ) : (
-                  <Sparkles className="w-6 h-6 text-[#20C6C3]/40" />
+              <div className="relative">
+                <ProductArtwork imageUrl={p.image_url} name={p.name} className="w-full h-44" />
+                {p.is_featured && (
+                  <span className="absolute top-3 right-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#20C6C3] text-[#071B2B] text-[10px] font-bold shadow">
+                    <Star className="w-3 h-3" /> Recomendado
+                  </span>
                 )}
               </div>
-              <div className="flex-1 min-w-0">
-                <h3 className="font-semibold text-sm text-[#F5F8FC]">{p.name}</h3>
-                <p className="text-xs text-[#A7B4C2] line-clamp-2 mt-0.5">{p.description}</p>
-                <div className="flex items-center justify-between mt-2">
-                  <span className="font-bold text-sm text-[#20C6C3]">{formatCurrency(p.base_price, currency)}</span>
+
+              <div className="p-4 flex-1 flex flex-col justify-between gap-3">
+                <div>
+                  <h3 className="font-bold text-base text-[#F5F8FC]">{p.name}</h3>
+                  <p className="text-xs text-[#A7B4C2] line-clamp-2 mt-1">{p.description}</p>
+                </div>
+
+                <div className="flex items-center justify-between pt-3 border-t border-[#173F61]/60">
+                  <span className="font-bold text-lg text-[#20C6C3]">{formatCurrency(p.base_price, currency)}</span>
                   <button
                     type="button"
                     disabled={!p.is_available || !context.settings?.allow_qr_ordering}
@@ -285,7 +353,7 @@ export function QrCustomerMenuPage() {
                       setSelAddons([]);
                       setItemNotes('');
                     }}
-                    className="px-3 py-1.5 rounded-xl bg-[#1687D9] text-white text-xs font-semibold cursor-pointer disabled:opacity-40"
+                    className="px-4 py-2 rounded-xl bg-[#1687D9] hover:bg-[#1687D9]/90 text-white text-xs font-semibold cursor-pointer disabled:opacity-40 transition"
                   >
                     {p.is_available ? 'Agregar' : 'Agotado'}
                   </button>
@@ -302,20 +370,22 @@ export function QrCustomerMenuPage() {
           <button
             type="button"
             onClick={() => setCartOpen(true)}
-            className="w-full py-3.5 px-5 rounded-2xl bg-[#1687D9] shadow-2xl flex items-center justify-between text-white font-semibold text-sm cursor-pointer"
+            className="w-full py-3.5 px-5 rounded-2xl bg-[#1687D9] hover:bg-[#1687D9]/95 shadow-2xl flex items-center justify-between text-white font-semibold text-sm cursor-pointer"
           >
             <span className="flex items-center gap-2">
-              <ShoppingBag className="w-4 h-4" /> Ver pedido ({cart.reduce((s, i) => s + i.quantity, 0)})
+              <ShoppingBag className="w-4 h-4" /> Ver tu pedido ({cart.reduce((s, i) => s + i.quantity, 0)})
             </span>
             <span>{formatCurrency(cartTotal, currency)}</span>
           </button>
         </div>
       )}
 
-      {/* Customize Modal */}
+      {/* Modal Personalizar Producto */}
       <Modal open={Boolean(customProd)} onClose={() => setCustomProd(null)} title={customProd?.name || ''}>
         {customProd && (
           <div className="space-y-4">
+            <ProductArtwork imageUrl={customProd.image_url} name={customProd.name} className="w-full h-40 rounded-xl" />
+
             {customProd.variants?.length > 0 && (
               <div className="space-y-2">
                 <p className="text-xs font-semibold text-[#A7B4C2]">Elige el tamaño</p>
@@ -361,7 +431,12 @@ export function QrCustomerMenuPage() {
               </div>
             )}
 
-            <input placeholder="¿Alguna preferencia? (ej. sin pitillo)" value={itemNotes} onChange={(e) => setItemNotes(e.target.value)} className="w-full px-3.5 py-2 rounded-xl bg-[#071B2B] border border-[#173F61] text-sm" />
+            <input
+              placeholder="¿Alguna preferencia? (ej. sin pitillo, poco hielo)"
+              value={itemNotes}
+              onChange={(e) => setItemNotes(e.target.value)}
+              className="w-full px-3.5 py-2 rounded-xl bg-[#071B2B] border border-[#173F61] text-sm"
+            />
 
             <button
               type="button"
@@ -374,7 +449,7 @@ export function QrCustomerMenuPage() {
         )}
       </Modal>
 
-      {/* Cart Checkout Modal */}
+      {/* Modal Carrito */}
       <Modal open={cartOpen} onClose={() => setCartOpen(false)} title="Tu pedido en mesa">
         <div className="space-y-4">
           <div className="space-y-2 max-h-60 overflow-y-auto">
@@ -385,9 +460,9 @@ export function QrCustomerMenuPage() {
                   <p className="text-[#20C6C3]">{formatCurrency(unitPriceOf(it) * it.quantity, currency)}</p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <button type="button" onClick={() => setCart((p) => p.map((x) => x.key === it.key ? { ...x, quantity: x.quantity - 1 } : x).filter((x) => x.quantity > 0))} className="p-1 rounded bg-[#0F2F4A]"><Minus className="w-3 h-3" /></button>
+                  <button type="button" onClick={() => setCart((p) => p.map((x) => x.key === it.key ? { ...x, quantity: x.quantity - 1 } : x).filter((x) => x.quantity > 0))} className="p-1 rounded bg-[#0F2F4A] cursor-pointer"><Minus className="w-3 h-3" /></button>
                   <span>{it.quantity}</span>
-                  <button type="button" onClick={() => setCart((p) => p.map((x) => x.key === it.key ? { ...x, quantity: x.quantity + 1 } : x))} className="p-1 rounded bg-[#0F2F4A]"><Plus className="w-3 h-3" /></button>
+                  <button type="button" onClick={() => setCart((p) => p.map((x) => x.key === it.key ? { ...x, quantity: x.quantity + 1 } : x))} className="p-1 rounded bg-[#0F2F4A] cursor-pointer"><Plus className="w-3 h-3" /></button>
                 </div>
               </div>
             ))}
@@ -406,11 +481,62 @@ export function QrCustomerMenuPage() {
             onClick={handleSubmitOrder}
             className="w-full py-3 rounded-xl bg-[#1687D9] text-white font-semibold text-sm cursor-pointer disabled:opacity-50"
           >
-            {submitting ? 'Enviando pedido...' : 'Confirmar y enviar a cocina'}
+            {submitting ? 'Enviando pedido...' : 'Confirmar y enviar a preparación'}
           </button>
         </div>
       </Modal>
 
+      {/* Modal Confirmación Pedido Enviado */}
+      <Modal open={Boolean(sentOrderModal)} onClose={() => setSentOrderModal(null)} title="¡Pedido enviado con éxito!" maxWidth="sm">
+        {sentOrderModal && (
+          <div className="text-center space-y-4">
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center">
+              <CheckCircle2 className="w-8 h-8" />
+            </div>
+            <div>
+              <p className="text-xl font-bold text-[#F5F8FC]">Pedido #{sentOrderModal.orderNumber}</p>
+              <p className="text-xs text-[#A7B4C2] mt-1">
+                Total: <strong className="text-[#20C6C3]">{formatCurrency(sentOrderModal.total, currency)}</strong>. Puedes seguir el estado en tiempo real desde la barra superior.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSentOrderModal(null)}
+              className="w-full py-2.5 rounded-xl bg-[#1687D9] text-white font-semibold text-sm cursor-pointer"
+            >
+              Entendido
+            </button>
+          </div>
+        )}
+      </Modal>
+
+      {/* Modal Detalle del Pedido Activo */}
+      <Modal open={orderDetailOpen} onClose={() => setOrderDetailOpen(false)} title={`Seguimiento Pedido #${context.active_order?.order_number ?? ''}`} maxWidth="sm">
+        {context.active_order && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between p-3 rounded-xl bg-[#071B2B] border border-[#173F61]">
+              <span className="text-xs text-[#A7B4C2]">Estado actual</span>
+              <span className={`px-2.5 py-0.5 rounded-full text-xs border ${ORDER_STATUS_META[context.active_order.status].color}`}>
+                {ORDER_STATUS_META[context.active_order.status].label}
+              </span>
+            </div>
+            <div className="space-y-2 text-xs">
+              {(context.active_order.items || []).map((it) => (
+                <div key={it.id} className="flex justify-between p-2 rounded-lg bg-[#071B2B]/60">
+                  <span>{it.quantity}x {it.product_name} {it.variant_name ? `(${it.variant_name})` : ''}</span>
+                  <span className="text-[#20C6C3] font-semibold">{formatCurrency(it.line_total, currency)}</span>
+                </div>
+              ))}
+            </div>
+            <div className="flex justify-between font-bold text-sm border-t border-[#173F61] pt-3">
+              <span>Total</span>
+              <span className="text-[#20C6C3]">{formatCurrency(context.active_order.total_amount, currency)}</span>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Modal Wi-Fi */}
       <Modal open={wifiOpen} onClose={() => setWifiOpen(false)} title="Red Wi-Fi del Establecimiento" maxWidth="sm">
         <div className="space-y-2 text-sm">
           <p className="text-[#A7B4C2]">Red: <strong className="text-[#F5F8FC]">{context.settings?.wifi_ssid}</strong></p>

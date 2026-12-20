@@ -3,7 +3,7 @@ import { UtensilsCrossed, CreditCard, CheckCircle2, XCircle } from 'lucide-react
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/contexts/AuthContext';
 import type { Order, OrderStatus, PaymentMethod, CashSession } from '@/types/database';
-import { formatCurrency, formatDateTime, ORDER_STATUS_META } from '@/lib/format';
+import { formatCurrency, formatDateTime, ORDER_STATUS_META, ORDER_SOURCE_LABELS } from '@/lib/format';
 import { Modal } from '@/components/ui/Modal';
 import { toast } from 'sonner';
 
@@ -123,7 +123,7 @@ export function OrdersPage() {
                 </span>
               </div>
               <p className="text-xs text-[#A7B4C2]">
-                {o.table?.name || 'Mostrador'} • Origen: <strong className="uppercase text-[#20C6C3]">{o.source}</strong> • {formatDateTime(o.created_at)}
+                {o.table?.name || 'Mostrador'} • Origen: <strong className="text-[#20C6C3]">{ORDER_SOURCE_LABELS[o.source] || o.source}</strong> • {formatDateTime(o.created_at)}
               </p>
               <div className="border-t border-[#173F61]/60 pt-2 space-y-1 text-xs">
                 {(o.items || []).map((it) => (

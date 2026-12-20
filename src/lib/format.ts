@@ -1,4 +1,13 @@
-import type { AppRole, OrderStatus, TableStatus, PaymentMethod, ExpenseCategory } from '@/types/database';
+import type {
+  AppRole,
+  BusinessStatus,
+  InventoryMovementType,
+  OrderSource,
+  OrderStatus,
+  TableStatus,
+  PaymentMethod,
+  ExpenseCategory,
+} from '@/types/database';
 
 export function formatCurrency(amount: number, currency = 'COP'): string {
   return new Intl.NumberFormat('es-CO', {
@@ -65,6 +74,28 @@ export const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
   transport: 'Transporte',
   maintenance: 'Mantenimiento',
   other: 'Otros gastos',
+};
+
+export const BUSINESS_STATUS_LABELS: Record<BusinessStatus, string> = {
+  active: 'Activo',
+  suspended: 'Suspendido',
+  inactive: 'Inactivo',
+};
+
+export const MOVEMENT_TYPE_LABELS: Record<InventoryMovementType, string> = {
+  entry: 'Entrada',
+  exit: 'Salida',
+  purchase: 'Compra',
+  adjustment: 'Ajuste',
+  waste: 'Merma',
+  return: 'Devolución',
+  sale_deduction: 'Descuento por venta',
+};
+
+export const ORDER_SOURCE_LABELS: Record<OrderSource, string> = {
+  pos: 'Punto de Venta',
+  waiter: 'Mesero',
+  qr: 'Menú QR',
 };
 
 export function getIngredientStock(ing: { inventory?: { quantity: number } | { quantity: number }[] }): number {

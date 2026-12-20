@@ -24,11 +24,13 @@ import {
   ChefHat,
   Building2,
   CheckCheck,
+  Sparkles,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import { ROLE_LABELS, formatDateTime } from '@/lib/format';
+import { ROLE_LABELS, formatDateTime, ORDER_SOURCE_LABELS } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
-import type { AppNotification, AppRole } from '@/types/database';
+import type { AppNotification, AppRole, Order } from '@/types/database';
+import { Modal } from '@/components/ui/Modal';
 import { toast } from 'sonner';
 
 interface NavItem {
@@ -64,6 +66,16 @@ export function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [welcomeOpen, setWelcomeOpen] = useState(false);
+
+  useEffect(() => {
+    if (!profile) return;
+    const key = `uw_welcomed_${profile.id}`;
+    if (!sessionStorage.getItem(key)) {
+      sessionStorage.setItem(key, '1');
+      setWelcomeOpen(true);
+    }
+  }, [profile]);
 
   const loadNotifications = useCallback(async () => {
     if (!profile?.business_id) return;
@@ -81,16 +93,31 @@ export function AppLayout() {
     if (!profile?.business_id) return;
 
     const channel = supabase
-      .channel(`notif:${profile.business_id}`)
+      .channel(`realtime_staff:${profile.business_id}`)
       .on(
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'notifications', filter: `business_id=eq.${profile.business_id}` },
         (payload) => {
           const n = payload.new as AppNotification;
-          if (!n.target_role || n.target_role === profile.role) {
+          if (!n.target_role || n.target_role === profile.role || profile.role === 'business_admin') {
             setNotifications((prev) => [n, ...prev].slice(0, 20));
             toast.info(n.title, { description: n.message });
           }
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'orders', filter: `business_id=eq.${profile.business_id}` },
+        (payload) => {
+          const ord = payload.new as Order;
+          const dest = profile.role === 'kitchen' ? '/kitchen' : '/orders';
+          toast.success(`Nuevo pedido #${ord.order_number}`, {
+            description: `Origen: ${ORDER_SOURCE_LABELS[ord.source] || ord.source}`,
+            action: {
+              label: 'Ver ahora',
+              onClick: () => navigate(dest),
+            },
+          });
         }
       )
       .subscribe();
@@ -98,7 +125,7 @@ export function AppLayout() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [profile?.business_id, profile?.role, loadNotifications]);
+  }, [profile?.business_id, profile?.role, loadNotifications, navigate]);
 
   const markAllRead = async () => {
     const unreadIds = notifications.filter((n) => !n.is_read).map((n) => n.id);
@@ -264,6 +291,38 @@ export function AppLayout() {
           <Outlet />
         </main>
       </div>
+
+      {/* Ventana emergente de bienvenida al iniciar sesión */}
+      <Modal
+        open={welcomeOpen}
+        onClose={() => setWelcomeOpen(false)}
+        title={`¡Bienvenido/a, ${profile?.full_name ?? ''}!`}
+        subtitle={business?.name || 'Plataforma Global UNDERWATER'}
+        maxWidth="sm"
+      >
+        <div className="space-y-4">
+          <div className="flex items-center gap-3 p-3.5 rounded-xl bg-[#071B2B] border border-[#20C6C3]/30">
+            <div className="w-10 h-10 rounded-xl bg-[#0F2F4A] flex items-center justify-center text-[#20C6C3] shrink-0">
+              <Sparkles className="w-5 h-5" />
+            </div>
+            <div className="text-xs">
+              <p className="text-[#F5F8FC] font-semibold">
+                Rol activo: <span className="text-[#20C6C3]">{profile ? ROLE_LABELS[profile.role] : ''}</span>
+              </p>
+              <p className="text-[#A7B4C2] mt-0.5">
+                La sincronización en tiempo real está conectada. Todas tus operaciones se guardan automáticamente.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setWelcomeOpen(false)}
+            className="w-full py-2.5 rounded-xl bg-[#1687D9] hover:bg-[#1687D9]/90 text-white font-semibold text-sm cursor-pointer"
+          >
+            Comenzar a operar
+          </button>
+        </div>
+      </Modal>
     </div>
   );
 }

@@ -2,7 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { Building2, Plus, ShieldCheck, UserPlus, Power, Search } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import type { Business, BusinessStatus } from '@/types/database';
-import { formatDateTime } from '@/lib/format';
+import { formatDateTime, BUSINESS_STATUS_LABELS } from '@/lib/format';
 import { Modal } from '@/components/ui/Modal';
 import { toast } from 'sonner';
 
@@ -187,7 +187,7 @@ export function SuperadminPage() {
                       b.status === 'suspended' ? 'bg-amber-500/20 text-amber-300' :
                       'bg-rose-500/20 text-rose-300'
                     }`}>
-                      {b.status}
+                      {BUSINESS_STATUS_LABELS[b.status] || b.status}
                     </span>
                   </td>
                   <td className="px-4 py-3 text-xs text-[#A7B4C2]">{formatDateTime(b.created_at)}</td>

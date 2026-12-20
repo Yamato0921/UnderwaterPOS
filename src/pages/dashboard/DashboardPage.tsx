@@ -175,7 +175,17 @@ export function DashboardPage() {
 
   useEffect(() => {
     loadDashboard();
-  }, [loadDashboard]);
+    if (!profile?.business_id) return;
+    const ch = supabase
+      .channel(`dashboard_sync:${profile.business_id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders', filter: `business_id=eq.${profile.business_id}` }, () => loadDashboard())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'tables', filter: `business_id=eq.${profile.business_id}` }, () => loadDashboard())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'inventory', filter: `business_id=eq.${profile.business_id}` }, () => loadDashboard())
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [loadDashboard, profile?.business_id]);
 
   const grossProfit = kpis.salesPeriod - kpis.estimatedCost;
   const netProfit = grossProfit - kpis.expensesPeriod;

@@ -3,7 +3,7 @@ import { Boxes, Plus, ArrowUpDown, AlertTriangle, Search, History } from 'lucide
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/contexts/AuthContext';
 import type { Ingredient, InventoryMovement, InventoryMovementType, Supplier } from '@/types/database';
-import { formatCurrency, formatDateTime, getIngredientStock } from '@/lib/format';
+import { formatCurrency, formatDateTime, getIngredientStock, MOVEMENT_TYPE_LABELS } from '@/lib/format';
 import { Modal } from '@/components/ui/Modal';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Pagination } from '@/components/ui/Pagination';
@@ -261,7 +261,7 @@ export function InventoryPage() {
                   <tr key={m.id}>
                     <td className="px-3 py-2.5 text-[#A7B4C2]">{formatDateTime(m.created_at)}</td>
                     <td className="px-3 py-2.5 font-medium">{m.ingredient?.name}</td>
-                    <td className="px-3 py-2.5 uppercase text-[#20C6C3]">{m.movement_type}</td>
+                    <td className="px-3 py-2.5 text-[#20C6C3] font-medium">{MOVEMENT_TYPE_LABELS[m.movement_type] || m.movement_type}</td>
                     <td className={`px-3 py-2.5 font-semibold ${m.quantity_delta >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
                       {m.quantity_delta >= 0 ? `+${m.quantity_delta}` : m.quantity_delta} {m.ingredient?.unit}
                     </td>

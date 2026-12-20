@@ -5,6 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import type { Category, Product, ProductVariant, ProductAddon, CashSession, DiningTable, PaymentMethod } from '@/types/database';
 import { formatCurrency } from '@/lib/format';
 import { Modal } from '@/components/ui/Modal';
+import { ProductArtwork } from '@/components/ui/ProductArtwork';
 import { toast } from 'sonner';
 
 interface CartItem {
@@ -66,7 +67,16 @@ export function PosPage() {
 
   useEffect(() => {
     loadData();
-  }, [loadData]);
+    if (!profile?.business_id) return;
+    const ch = supabase
+      .channel(`pos_sync:${profile.business_id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'products', filter: `business_id=eq.${profile.business_id}` }, () => loadData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'tables', filter: `business_id=eq.${profile.business_id}` }, () => loadData())
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [loadData, profile?.business_id]);
 
   const handleProductClick = (p: Product) => {
     if (p.out_of_stock_manual || !p.is_available) {
@@ -216,13 +226,7 @@ export function PosPage() {
                   disabled ? 'opacity-45 border-rose-500/30 cursor-not-allowed' : 'border-[#173F61] hover:border-[#20C6C3]'
                 }`}
               >
-                <div className="h-24 bg-[#071B2B] w-full flex items-center justify-center">
-                  {p.image_url ? (
-                    <img src={p.image_url} alt={p.name} className="w-full h-full object-cover" />
-                  ) : (
-                    <ShoppingCart className="w-6 h-6 text-[#173F61]" />
-                  )}
-                </div>
+                <ProductArtwork imageUrl={p.image_url} name={p.name} className="h-28 w-full" />
                 <div className="p-3 flex-1 flex flex-col justify-between">
                   <p className="text-xs font-semibold text-[#F5F8FC] line-clamp-2">{p.name}</p>
                   <p className="text-sm font-bold text-[#20C6C3] mt-1.5">{formatCurrency(p.base_price, currency)}</p>
