@@ -13,12 +13,13 @@ export function KitchenPage() {
 
   const loadQueue = useCallback(async () => {
     if (!profile?.business_id) return;
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('orders')
-      .select('*, table:tables(name, table_number), items:order_items(*)')
+      .select('*, table:tables!orders_table_id_fkey(name, table_number), items:order_items(*)')
       .eq('business_id', profile.business_id)
       .in('status', ['received', 'confirmed', 'preparing'])
       .order('created_at', { ascending: true });
+    if (error) toast.error('Error cargando cocina: ' + error.message);
     setOrders((data as Order[]) || []);
   }, [profile?.business_id]);
 
@@ -31,7 +32,9 @@ export function KitchenPage() {
         loadQueue();
       })
       .subscribe();
+    const timer = window.setInterval(loadQueue, 5000);
     return () => {
+      window.clearInterval(timer);
       supabase.removeChannel(ch);
     };
   }, [profile?.business_id, loadQueue]);

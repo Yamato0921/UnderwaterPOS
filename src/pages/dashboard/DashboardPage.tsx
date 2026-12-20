@@ -78,7 +78,7 @@ export function DashboardPage() {
     ] = await Promise.all([
       supabase
         .from('orders')
-        .select('*, table:tables(name, table_number)')
+        .select('*, table:tables!orders_table_id_fkey(name, table_number)')
         .eq('business_id', bizId)
         .gte('created_at', startIso)
         .order('created_at', { ascending: false }),

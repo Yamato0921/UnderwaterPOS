@@ -67,6 +67,49 @@ export function AppLayout() {
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
+  const [badges, setBadges] = useState({
+    orders: 0,
+    kitchen: 0,
+    tables: 0,
+    inventory: 0,
+  });
+
+  const loadBadges = useCallback(async () => {
+    if (!profile?.business_id) return;
+    const bizId = profile.business_id;
+    const [{ data: ordData }, { data: tblData }, { data: ingData }] = await Promise.all([
+      supabase
+        .from('orders')
+        .select('status')
+        .eq('business_id', bizId)
+        .not('status', 'in', '("paid","cancelled")'),
+      supabase
+        .from('tables')
+        .select('status')
+        .eq('business_id', bizId)
+        .eq('is_active', true)
+        .in('status', ['pending_order', 'ready', 'awaiting_payment']),
+      supabase
+        .from('ingredients')
+        .select('min_stock, inventory(quantity)')
+        .eq('business_id', bizId)
+        .eq('is_active', true),
+    ]);
+
+    const activeOrders = ordData || [];
+    const kitchenCount = activeOrders.filter((o) => ['received', 'confirmed', 'preparing'].includes(o.status)).length;
+    const lowStockCount = (ingData || []).filter((ing) => {
+      const inv = Array.isArray(ing.inventory) ? ing.inventory[0] : ing.inventory;
+      return Number(inv?.quantity ?? 0) <= Number(ing.min_stock);
+    }).length;
+
+    setBadges({
+      orders: activeOrders.length,
+      kitchen: kitchenCount,
+      tables: (tblData || []).length,
+      inventory: lowStockCount,
+    });
+  }, [profile?.business_id]);
 
   useEffect(() => {
     if (!profile) return;
@@ -90,6 +133,7 @@ export function AppLayout() {
 
   useEffect(() => {
     loadNotifications();
+    loadBadges();
     if (!profile?.business_id) return;
 
     const channel = supabase
@@ -107,25 +151,40 @@ export function AppLayout() {
       )
       .on(
         'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'orders', filter: `business_id=eq.${profile.business_id}` },
+        { event: '*', schema: 'public', table: 'orders', filter: `business_id=eq.${profile.business_id}` },
         (payload) => {
-          const ord = payload.new as Order;
-          const dest = profile.role === 'kitchen' ? '/kitchen' : '/orders';
-          toast.success(`Nuevo pedido #${ord.order_number}`, {
-            description: `Origen: ${ORDER_SOURCE_LABELS[ord.source] || ord.source}`,
-            action: {
-              label: 'Ver ahora',
-              onClick: () => navigate(dest),
-            },
-          });
+          loadBadges();
+          if (payload.eventType === 'INSERT') {
+            const ord = payload.new as Order;
+            const dest = profile.role === 'kitchen' ? '/kitchen' : '/orders';
+            toast.success(`Nuevo pedido #${ord.order_number}`, {
+              description: `Origen: ${ORDER_SOURCE_LABELS[ord.source] || ord.source}`,
+              action: {
+                label: 'Ver ahora',
+                onClick: () => navigate(dest),
+              },
+            });
+          }
         }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'tables', filter: `business_id=eq.${profile.business_id}` },
+        () => loadBadges()
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'inventory', filter: `business_id=eq.${profile.business_id}` },
+        () => loadBadges()
       )
       .subscribe();
 
+    const timer = window.setInterval(loadBadges, 6000);
     return () => {
+      window.clearInterval(timer);
       supabase.removeChannel(channel);
     };
-  }, [profile?.business_id, profile?.role, loadNotifications, navigate]);
+  }, [profile?.business_id, profile?.role, loadNotifications, loadBadges, navigate]);
 
   const markAllRead = async () => {
     const unreadIds = notifications.filter((n) => !n.is_read).map((n) => n.id);
@@ -183,21 +242,51 @@ export function AppLayout() {
         <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
           {visibleNav.map((item) => {
             const Icon = item.icon;
+            const badgeCount =
+              item.to === '/orders'
+                ? badges.orders
+                : item.to === '/kitchen'
+                  ? badges.kitchen
+                  : item.to === '/tables'
+                    ? badges.tables
+                    : item.to === '/inventory'
+                      ? badges.inventory
+                      : 0;
+            const isAlertRed = item.to === '/orders' || item.to === '/kitchen';
+
             return (
               <NavLink
                 key={item.to}
                 to={item.to}
                 onClick={() => setSidebarOpen(false)}
                 className={({ isActive }) =>
-                  `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition ${
+                  `flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-medium transition ${
                     isActive
                       ? 'bg-[#1687D9]/20 text-[#20C6C3] border border-[#20C6C3]/30'
                       : 'text-[#A7B4C2] hover:text-[#F5F8FC] hover:bg-[#0F2F4A]/70 border border-transparent'
                   }`
                 }
               >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span className="truncate">{item.label}</span>
+                <span className="flex items-center gap-3 min-w-0">
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{item.label}</span>
+                </span>
+                {badgeCount > 0 && (
+                  <span className="flex items-center gap-1.5 shrink-0">
+                    {isAlertRed && (
+                      <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
+                    )}
+                    <span
+                      className={`px-1.5 py-0.5 min-w-[20px] text-center rounded-full text-[10px] font-bold ${
+                        isAlertRed
+                          ? 'bg-rose-500 text-white'
+                          : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                      }`}
+                    >
+                      {badgeCount}
+                    </span>
+                  </span>
+                )}
               </NavLink>
             );
           })}
@@ -226,10 +315,13 @@ export function AppLayout() {
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className="lg:hidden p-2 rounded-xl bg-[#0F2F4A] text-[#F5F8FC]"
+              className="relative lg:hidden p-2 rounded-xl bg-[#0F2F4A] text-[#F5F8FC]"
               aria-label="Abrir menú"
             >
               <Menu className="w-5 h-5" />
+              {(badges.orders > 0 || badges.kitchen > 0) && (
+                <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse" />
+              )}
             </button>
             <span className="text-xs text-[#A7B4C2] hidden sm:inline">
               Operación en tiempo real • {business?.name ?? 'Administración Central'}

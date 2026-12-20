@@ -21,15 +21,16 @@ export function OrdersPage() {
   const loadOrders = useCallback(async () => {
     if (!profile?.business_id) return;
     const bizId = profile.business_id;
-    const [{ data }, { data: sess }] = await Promise.all([
+    const [{ data, error }, { data: sess }] = await Promise.all([
       supabase
         .from('orders')
-        .select('*, table:tables(name, table_number), items:order_items(*)')
+        .select('*, table:tables!orders_table_id_fkey(name, table_number), items:order_items(*)')
         .eq('business_id', bizId)
         .order('created_at', { ascending: false })
         .limit(100),
       supabase.from('cash_sessions').select('*').eq('business_id', bizId).eq('status', 'open').limit(1).maybeSingle(),
     ]);
+    if (error) toast.error('Error cargando pedidos: ' + error.message);
     setOrders((data as Order[]) || []);
     setOpenSession((sess as CashSession) || null);
   }, [profile?.business_id]);
@@ -43,7 +44,9 @@ export function OrdersPage() {
         loadOrders();
       })
       .subscribe();
+    const timer = window.setInterval(loadOrders, 5000);
     return () => {
+      window.clearInterval(timer);
       supabase.removeChannel(ch);
     };
   }, [profile?.business_id, loadOrders]);
